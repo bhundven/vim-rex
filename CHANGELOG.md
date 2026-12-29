@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.1.0 (2026-12-29)
+
+
+### Features
+
+* add plugin entry point ([357e96a](https://github.com/bhundven/vim-rex/commit/357e96a59f159dc65debdd3287138b0710a0323a00e76aedeade4dfa34d0b45f))
+* add rex CLI wrapper ([fe28cd1](https://github.com/bhundven/vim-rex/commit/fe28cd1d5630a3235e4c31c675e1d8f8f00d5db739e80579438fbab8c5139939))
+* **events:** stream Rex events and render rex#statusline() ([#8](https://github.com/bhundven/vim-rex/issues/8)) ([738ad57](https://github.com/bhundven/vim-rex/commit/738ad572f83f11fcf3d8c6172db6c2a2c1d9589f105ce7ddc7d7a6e89d8c091d))
+* M0 skeleton (gate, capabilities, CLI, context, doctor) ([#5](https://github.com/bhundven/vim-rex/issues/5)) ([0b914f8](https://github.com/bhundven/vim-rex/commit/0b914f8b69c1e329e4cc4dcb411fd3ac0cf632d0ac3756f90a9ab67cbb60c065))
+* M1 navigation (Vim and Rex halves) ([#6](https://github.com/bhundven/vim-rex/issues/6)) ([0ca6e7b](https://github.com/bhundven/vim-rex/commit/0ca6e7b4e09fa25377c9fa9cd3ba0fa5d32f4b12abfe190a536d8732983320fb))
+* **status:** report Vim's state to Rex with OSC 7501 ([#7](https://github.com/bhundven/vim-rex/issues/7)) ([7c8b294](https://github.com/bhundven/vim-rex/commit/7c8b2946f3a86372c54ed69d1b7113a22a92ef34d1622fb12f04611b09961196))
+
+
+### Bug Fixes
+
+* **release:** start the first release at 0.1.0 ([#3](https://github.com/bhundven/vim-rex/issues/3)) ([b147ad5](https://github.com/bhundven/vim-rex/commit/b147ad57719a5fc1801664008025f729830d36685e3c70367ee41c7b808346b5))
+
+
+### Tests
+
+* add lint harness ([054a2ad](https://github.com/bhundven/vim-rex/commit/054a2ad025bca833cb2eb2d6d9bf2ab01eabef42f35cf5dc351f6286393417c3))
