@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "pinDigests": true,
+  "packageRules": [
+    {
+      "description": "GitHub Actions are pinned by digest in the workflows; keep the tag in the comment and the digest in the pin.",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true
+    },
+    {
+      "description": "The tools CI installs must be exact versions, so a run means the same thing tomorrow.",
+      "matchManagers": ["npm"],
+      "rangeStrategy": "pin"
+    }
+  ]
+}
