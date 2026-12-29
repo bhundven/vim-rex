@@ -75,6 +75,7 @@ if compgen -G ".github/workflows/*.yml" >/dev/null; then
   if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
     if python3 - <<'PY'
 import glob
+import re
 import sys
 
 import yaml
@@ -87,9 +88,33 @@ for path in sorted(glob.glob('.github/workflows/*.yml')):
         print('  ' + path + ': ' + str(error))
         failed = True
         continue
-    jobs = (document or {}).get('jobs') or {}
+    document = document or {}
+    jobs = document.get('jobs') or {}
     if not jobs:
         print('  ' + path + ': no jobs')
+        failed = True
+
+    # The repository is public, so anything that runs on a pull request is code
+    # an outsider wrote. Three things must never appear in one.
+    on = document.get('on') or document.get(True) or {}
+    if isinstance(on, dict):
+        triggers = set(on)
+    elif isinstance(on, list):
+        triggers = set(on)
+    else:
+        triggers = {on}
+    text = open(path).read()
+    if 'pull_request_target' in triggers:
+        print('  ' + path + ': pull_request_target runs fork code with the base'
+              ' repository token and secrets; use pull_request')
+        failed = True
+    if 'pull_request' in triggers and re.search(r'secrets\.', text):
+        print('  ' + path + ': a pull_request workflow references secrets,'
+              ' which fork pull requests must never see')
+        failed = True
+    if re.search(r'^\s*runs-on:.*self-hosted', text, re.M):
+        print('  ' + path + ': a self-hosted runner on a public repository lets'
+              ' any fork pull request run code on that machine')
         failed = True
 sys.exit(1 if failed else 0)
 PY

@@ -1,16 +1,18 @@
 name: SPIKE rex on a macOS runner
 
-# Throwaway. This workflow exists to answer three questions on a hosted macOS
-# runner, with a real Rex app attached, and then be deleted:
+# Throwaway. Two jobs, both expected to produce information rather than a green
+# check, and every step is continue-on-error so one failure cannot hide the rest.
 #
-#   1. is there a window server and a logged-in GUI session to launch an app in?
-#   2. does the app install, launch and attach as a client without a human
-#      (onboarding, quarantine, Accessibility)?
-#   3. can a client action be invoked (Remote Control), so the Rex-side Lua half
-#      in rex/vim_rex.lua can finally be executed somewhere?
+#   cli    on ubuntu-24.04: does the tarball installer work, and does a server
+#          start headless with no systemd? This is the foundation rex.yml needs.
+#   probe  on macOS: is there a window server, does the app attach as a client,
+#          and can a client action be invoked (Remote Control)?
 #
-# Every step is continue-on-error: the point is the log, not the result. Read
-# the run, then delete this file (or the whole branch).
+# The macOS job has been cancelled before it ran (no runner assigned, no
+# annotation) both on the private repo and after it became public, so the matrix
+# now tries both labels to tell "wrong label" from "no macOS entitlement".
+#
+# Delete this file (and the pull_request trigger) before anything is merged.
 on:
   pull_request:
   workflow_dispatch:
@@ -19,57 +21,107 @@ permissions:
   contents: read
 
 jobs:
+  cli:
+    name: cli on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install vim and python3
+        uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899 # v2.1.0
+        with:
+          packages: vim-nox python3
+          version: 1.0
+
+      - name: Install the rex CLI (tarball)
+        continue-on-error: true
+        run: |
+          set -x
+          curl -fsSL https://pkgs.superlogical.com/rex/install.sh -o /tmp/install.sh || exit 0
+          echo "--- installer head ---"; head -30 /tmp/install.sh
+          sh /tmp/install.sh --tarball 2>&1 | tail -20
+          echo "--- what landed ---"
+          command -v rex || ls -l /usr/local/bin/rex
+          rex version || true
+
+      - name: Start a headless server
+        continue-on-error: true
+        run: |
+          set -x
+          rex server start 2>&1 | tail -20 || true
+          for i in $(seq 1 30); do
+            rex api call session.list >/dev/null 2>&1 && break
+            sleep 1
+          done
+          rex server status 2>&1 | head -20 || true
+          rex api call session.list 2>&1 | head -5 || true
+
+      - name: Contract and suites against the real server
+        continue-on-error: true
+        env:
+          VIM_REX_REQUIRE_REX: "1"
+        run: |
+          set -uo pipefail
+          status=0
+          for suite in api-contract screenlib nav status; do
+            echo "::group::$suite"
+            test/integration/$suite.sh || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - name: Server logs
+        if: always()
+        continue-on-error: true
+        run: |
+          rex server logs 2>&1 | tail -30 || true
+          rex server stop 2>&1 | tail -5 || true
+
   probe:
-    name: probe macos ${{ matrix.os }}
+    name: probe ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14]
+        os: [macos-latest, macos-14]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # 1. What kind of Mac is this, and is anything drawing?
       - name: Probe the runner
         continue-on-error: true
         run: |
           set -x
           sw_vers
           uname -m
-          sysctl -n hw.ncpu hw.memsize
           id
           echo "--- window server ---"
           pgrep -x WindowServer || echo "no WindowServer process"
           launchctl print "gui/$(id -u)" 2>&1 | head -20 || echo "no GUI domain"
           system_profiler SPDisplaysDataType 2>&1 | head -20
 
-      # 2. The CLI installer: does --tarball work, and what does it drop?
       - name: Install the rex CLI
         continue-on-error: true
         run: |
-          set -x
-          curl -fsSL https://pkgs.superlogical.com/rex/install.sh -o /tmp/install.sh &&
-            head -20 /tmp/install.sh
-          sh /tmp/install.sh --tarball 2>&1 | tail -20
+          curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh -s -- --tarball 2>&1 | tail -10
           command -v rex || ls -l /usr/local/bin/rex
-          rex version
+          rex version || true
 
-      # 3. A server, headless, no systemd/launchd involvement.
       - name: Start a server
         continue-on-error: true
         run: |
-          set -x
-          rex server start 2>&1 | tail -20
+          rex server start 2>&1 | tail -10 || true
           for i in $(seq 1 30); do
             rex api call session.list >/dev/null 2>&1 && break
             sleep 1
           done
-          rex server status 2>&1 | head -20
-          rex api call session.list 2>&1 | head -5
+          rex server status 2>&1 | head -10 || true
 
-      # 4. The app itself. The appcast URL comes from the CLI's own update
-      #    settings (client.update.status reported it on the dev box).
       - name: Download and launch the app
         continue-on-error: true
         run: |
@@ -90,7 +142,6 @@ jobs:
           sleep 5
           pgrep -fl 'Rex' | head -10
 
-      # 5. Does it attach? This is the whole question.
       - name: Wait for the app to attach as a client
         continue-on-error: true
         run: |
@@ -102,20 +153,19 @@ jobs:
           done
           rex client ls --json 2>&1 | head -40
 
-      # 6. If it attached, what can we drive? Remote Control gates `do`.
       - name: Try a client action and read the app's keymap
         continue-on-error: true
         run: |
           id=$(rex client ls --json 2>/dev/null | python3 -c 'import json,sys; cs=json.load(sys.stdin).get("clients",[]); apps=[c["client_id"] for c in cs if c.get("info",{}).get("kind")=="app"]; print(apps[0] if apps else "")')
           echo "app client: $id"
           [ -n "$id" ] || exit 0
-          echo "--- merged keymap (read; proves config loaded app-side) ---"
+          echo "--- merged keymap ---"
           rex -C "$id" api call client.keymap '{}' 2>&1 | head -c 800; echo
-          echo "--- a read-only action ---"
+          echo "--- read-only action ---"
           rex -C "$id" do client.update.status 2>&1 | head -c 400; echo
-          echo "--- a Remote Control action (the one that matters) ---"
+          echo "--- Remote Control action ---"
           rex -C "$id" do client.setting.interface.appearance.scheme value=dark 2>&1 | head -c 400; echo
-          echo "--- can the Rex-side Lua half be invoked? ---"
+          echo "--- the Rex-side Lua half ---"
           rex -C "$id" do vim_rex_focus direction=left 2>&1 | head -c 400; echo
 
       - name: Stop the server
