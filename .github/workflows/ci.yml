@@ -17,12 +17,9 @@ jobs:
     name: lint
     runs-on: ubuntu-latest
     steps:
-      # This repository uses SHA-256 object ids, where fetching a pull request
-      # merge commit by SHA can race the ref being published. Check out the
-      # branch head instead: that is what we lint anyway.
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
+      # v6.0.3 and later initialise the work tree with the remote's object
+      # format; this repository uses SHA-256, older versions fail to fetch.
+      - uses: actions/checkout@v7
 
       - name: Install tools
         run: |
