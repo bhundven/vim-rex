@@ -67,7 +67,42 @@ if [[ -n $(find "$root" -name '*.nvim' -not -path '*/.git/*' -print -quit 2>/dev
   failed "vim9 purity (.nvim entrypoint found)"
 fi
 
-# 3. Vim compiles it ---------------------------------------------------------
+# 3. Workflow YAML -----------------------------------------------------------
+# A YAML error in .github/workflows leaves the job list empty and the run red
+# without a single step, so check it here where the message is readable.
+if compgen -G ".github/workflows/*.yml" >/dev/null; then
+  if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
+    if python3 - <<'PY'
+import glob
+import sys
+
+import yaml
+
+failed = False
+for path in sorted(glob.glob('.github/workflows/*.yml')):
+    try:
+        document = yaml.safe_load(open(path))
+    except Exception as error:  # noqa: BLE001 - any parse failure is the finding
+        print('  ' + path + ': ' + str(error))
+        failed = True
+        continue
+    jobs = (document or {}).get('jobs') or {}
+    if not jobs:
+        print('  ' + path + ': no jobs')
+        failed = True
+sys.exit(1 if failed else 0)
+PY
+    then
+      passed "workflow yaml"
+    else
+      failed "workflow yaml (see above)"
+    fi
+  else
+    echo "lint: skip workflow yaml (python3 with PyYAML not installed)"
+  fi
+fi
+
+# 4. Vim compiles it ---------------------------------------------------------
 # The authoritative Vim9 check: Vim itself. It catches syntax errors, type
 # errors, bad imports, and errors that Vim reports without throwing.
 if ! command -v vim >/dev/null 2>&1; then

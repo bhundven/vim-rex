@@ -4,9 +4,9 @@ Vim 9 and [Rex](https://www.superlogical.com/rex) as one workspace: navigate
 between Vim windows and Rex panes, report what Vim is doing to Rex, and hand
 `path:line` context to a coding agent in a nearby pane.
 
-**Status: 0.1.0, skeleton only.** The plugin loads, probes its environment,
-reports conflicts, and gates every feature it cannot support. Navigation,
-program status and the agent bridge are next; see [doc/rex.txt](doc/rex.txt).
+**Status: navigation works, program status and the agent bridge are next.**
+Focus, resize, swap, close and zoom work inside a Vim pane and from the Rex
+side; see [doc/rex.txt](doc/rex.txt).
 
 ## Requirements
 
@@ -43,6 +43,11 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 | `:RexDoctor` | One page of what works here: capabilities, `rex`, pane, session, attached app, conflicts |
 | `:RexInfo` | One line: version, Vim, whether `rex` and a Rex pane were found |
 | `:RexLog [count\|clear]` | The ring buffer of what the plugin tried and what failed |
+| `:RexFocus {left\|right\|up\|down}` | The Vim window that way, else the Rex pane: also `:RexFocusLeft` … |
+| `:RexResize {left\|right\|up\|down}` | Shrink the neighbour that way: a Vim split, else the Rex divider |
+| `:RexSwap {left\|right\|up\|down}` | Put this pane where the neighbouring Rex pane is |
+| `:RexClose` | Close the Vim window, else the Rex pane |
+| `:RexZoom` | Zoom the Rex pane to fill its window, or back |
 
 ## Settings
 
@@ -51,8 +56,43 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 | `g:rex_bin` | `'rex'` | The `rex` executable |
 | `g:rex_args` | `[]` | Extra arguments for every `rex` call (list or string) |
 | `g:rex_debug` | `0` | Echo log entries as they happen |
+| `g:rex_resize_amount` | `5` | Percent of the split moved by one `:RexResize` |
+| `g:rex_focus_wrap` | `0` | Wrap focus around the edges of a Rex window |
+| `g:rex_default_maps` | `0` | Bind the `<M-T-Arrow>` keys `vim-rex-navigator` users know |
 | `g:rex_status_report` | `1` | Report Vim's state to Rex with OSC 7501 (from 0.2) |
 | `g:vim_rex_conflict_policy` | `'abort'` | `abort`, `warn` or `ignore` on a name clash with another plugin |
+
+## Keys
+
+Every command has a `<Plug>` target: `<Plug>(rex-nav-left)`,
+`<Plug>(rex-resize-up)`, `<Plug>(rex-swap-down)`, `<Plug>(rex-close)`,
+`<Plug>(rex-zoom)`. Map them to whatever you like:
+
+```vim
+nmap <C-h> <Plug>(rex-nav-left)
+nmap <C-l> <Plug>(rex-nav-right)
+```
+
+`let g:rex_default_maps = 1` binds the keys `vim-rex-navigator` uses, so a
+migration is one setting: `<M-T-Left>` to focus, `<C-M-T-Left>` to resize,
+`<S-M-T-Left>` to swap, `<M-T-w>` to close.
+
+Inside Vim, the Vim windows win: a key moves between Vim windows first and only
+asks Rex at the edge of the pane. From a non-Vim pane the Rex half below owns
+the same keys and hands them back to Vim when a Vim has focus.
+
+The Rex half is Lua, because Rex configuration is Lua:
+
+```lua
+-- ~/.config/rex/init.lua
+local vim_rex = dofile(os.getenv('HOME') .. '/.vim/pack/plugins/start/vim-rex/rex/vim_rex.lua')
+vim_rex.setup()
+```
+
+`setup({ focus = false })`, `setup({ on_conflict = 'warn' })` and
+`setup({ resize_amount = 10 })` are the switches; bindings made in your own
+configuration are reported and left alone by default. `rex config check` on a
+config that loads it, plus `test/rex-half.sh`, is how the file is validated.
 
 ## Conflicts
 
@@ -83,9 +123,11 @@ one feature with one message per session, and `:RexDoctor` lists the rest.
 ## Development
 
 ```sh
-test/lint.sh                     # markdown, Vim9-only purity, Vim compile check
-vim -u NONE -N -es -S test/run.vim   # unit tests, no Rex needed
-test/integration/run.sh          # scratch Rex session; skips without a server
+test/lint.sh                        # markdown, Vim9-only purity, Vim compile check
+test/rex-half.sh                    # Lua syntax + `rex config check` of the Rex half
+test/run.sh                         # unit tests, no Rex needed
+test/integration/run.sh             # scratch Rex session; skips without a server
+test/integration/nav.sh             # a real Vim in a real Rex pane; same skip
 ```
 
 CI runs all three. The integration suite creates and destroys its own session and

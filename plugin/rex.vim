@@ -15,6 +15,7 @@ import autoload 'rex/ctx.vim'
 import autoload 'rex/doctor.vim'
 import autoload 'rex/gate.vim'
 import autoload 'rex/log.vim'
+import autoload 'rex/nav.vim'
 
 g:rex_version = cap.version
 
@@ -48,6 +49,43 @@ endfor
 command! -bar RexDoctor doctor.Run()
 command! -bar RexInfo Info()
 command! -nargs=? -complete=custom,LogComplete -bar RexLog LogCmd(<q-args>)
+
+command! -nargs=1 -complete=custom,NavComplete -bar RexFocus nav.Focus(<q-args>)
+command! -nargs=1 -complete=custom,NavComplete -bar RexResize nav.Resize(<q-args>)
+command! -nargs=1 -complete=custom,NavComplete -bar RexSwap nav.Swap(<q-args>)
+command! -bar RexClose nav.Close()
+command! -bar RexZoom nav.Zoom()
+command! -bar RexFocusLeft nav.Focus('left')
+command! -bar RexFocusDown nav.Focus('down')
+command! -bar RexFocusUp nav.Focus('up')
+command! -bar RexFocusRight nav.Focus('right')
+command! -bar RexResizeLeft nav.Resize('left')
+command! -bar RexResizeDown nav.Resize('down')
+command! -bar RexResizeUp nav.Resize('up')
+command! -bar RexResizeRight nav.Resize('right')
+
+for direction in ['left', 'down', 'up', 'right']
+  execute printf('nnoremap <silent> <Plug>(rex-nav-%s) <ScriptCmd>nav.Focus("%s")<CR>', direction, direction)
+  execute printf('nnoremap <silent> <Plug>(rex-resize-%s) <ScriptCmd>nav.Resize("%s")<CR>', direction, direction)
+  execute printf('nnoremap <silent> <Plug>(rex-swap-%s) <ScriptCmd>nav.Swap("%s")<CR>', direction, direction)
+endfor
+nnoremap <silent> <Plug>(rex-close) <ScriptCmd>nav.Close()<CR>
+nnoremap <silent> <Plug>(rex-zoom) <ScriptCmd>nav.Zoom()<CR>
+
+# Opt-in: the keys vim-rex-navigator uses, so a migration is one setting.
+if get(g:, 'rex_default_maps', 0)
+  for [direction, suffix] in [['left', 'Left'], ['down', 'Down'], ['up', 'Up'], ['right', 'Right']]
+    execute printf('nmap <silent> <M-T-%s> <Plug>(rex-nav-%s)', suffix, direction)
+    execute printf('nmap <silent> <C-M-T-%s> <Plug>(rex-resize-%s)', suffix, direction)
+    execute printf('nmap <silent> <S-M-T-%s> <Plug>(rex-swap-%s)', suffix, direction)
+  endfor
+  nmap <silent> <M-T-w> <Plug>(rex-close)
+  nmap <silent> <M-T-z> <Plug>(rex-zoom)
+endif
+
+def NavComplete(_lead: string, _cmdline: string, _cursor: number): list<string>
+  return ['left', 'down', 'up', 'right']
+enddef
 
 def Info()
   var caps_now = cap.Get()

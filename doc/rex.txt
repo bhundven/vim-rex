@@ -16,11 +16,12 @@ CONTENTS						*rex-contents*
 
 1. Requirements		|rex-require|
 2. Commands		|rex-commands|
-3. Settings		|rex-settings|
-4. Conflicts		|rex-conflicts|
-5. Capabilities		|rex-capabilities|
-6. Log			|rex-log|
-7. Development		|rex-development|
+3. Navigation		|rex-nav|
+4. Settings		|rex-settings|
+5. Conflicts		|rex-conflicts|
+6. Capabilities		|rex-capabilities|
+7. Log			|rex-log|
+8. Development		|rex-development|
 
 ==============================================================================
 1. REQUIREMENTS						*rex-require*
@@ -47,11 +48,63 @@ running in a plain Vim: only the Vim side of navigation is available.
 
 							*:RexLog*
 :RexLog			Show the last 20 log entries.
-:RexLog {count}		Show the last {count} entries.
-:RexLog clear		Drop every entry.
+						*:RexFocus*
+:RexFocus {direction}	Move to the Vim window in {direction}; at the edge of
+			the pane, move Rex focus to the pane there instead.
+			{direction} is left, right, up or down (h, j, k, l work
+			too). :RexFocusLeft, :RexFocusDown, :RexFocusUp and
+			:RexFocusRight are the same with the direction filled in.
+
+						*:RexResize*
+:RexResize {direction}	Shrink the neighbour in {direction} by
+			|g:rex_resize_amount| percent: a Vim split, or the Rex
+			divider when the pane edge is reached. The :RexResizeLeft,
+			:RexResizeDown, :RexResizeUp and :RexResizeRight forms are
+			the same.
+
+						*:RexSwap*
+:RexSwap {direction}	Put this pane where the neighbouring Rex pane is.
+
+						*:RexClose*
+:RexClose		Close the Vim window; with one window left, close the
+			Rex pane. Outside Rex the last window is never closed.
+
+						*:RexZoom*
+:RexZoom		Zoom the Rex pane to fill its window, or back.
 
 ==============================================================================
-3. SETTINGS						*rex-settings*
+3. NAVIGATION						*rex-nav*
+
+Every command above has a |<Plug>| target:
+
+	<Plug>(rex-nav-left)	<Plug>(rex-nav-down)
+	<Plug>(rex-nav-up)	<Plug>(rex-nav-right)
+	<Plug>(rex-resize-left)	<Plug>(rex-resize-down)
+	<Plug>(rex-resize-up)	<Plug>(rex-resize-right)
+	<Plug>(rex-swap-left)	<Plug>(rex-swap-down)
+	<Plug>(rex-swap-up)	<Plug>(rex-swap-right)
+	<Plug>(rex-close)	<Plug>(rex-zoom)
+
+Set |g:rex_default_maps| to bind the keys vim-rex-navigator users know.
+
+Inside a Vim pane the key reaches Vim first: it moves between Vim windows, and
+only at the edge of the pane does vim-rex ask Rex. In a pane that is not Vim,
+the Rex half (rex/vim_rex.lua) owns the key and returns it to the editor, so one
+set of keys works in both.
+
+The Rex half is Lua because Rex configuration is Lua. Load it from
+~/.config/rex/init.lua:
+
+	let vim_rex = dofile(os.getenv('HOME') .. '/.vim/pack/vim-rex/rex/vim_rex.lua')
+	vim_rex.setup()
+
+|rex.bindings()| is consulted before each binding; a key already bound in your
+configuration is reported and skipped unless `on_conflict` says otherwise. The
+actions `vim_rex_focus`, `vim_rex_move`, `vim_rex_resize` and `vim_rex_close`
+are registered for `rex do vim_rex_focus direction=left` and friends.
+
+==============================================================================
+4. SETTINGS						*rex-settings*
 
 							*g:rex_bin*
 g:rex_bin		The rex executable. Default: "rex".
@@ -64,6 +117,20 @@ g:rex_args		Extra arguments for every rex call, as a list or a
 g:rex_debug		When true, echo log entries as they are added.
 			Default: 0.
 
+							*g:rex_resize_amount*
+g:rex_resize_amount	Percent of the split one :RexResize moves. Default: 5.
+
+							*g:rex_focus_wrap*
+g:rex_focus_wrap	When true, focus that leaves the edge of a Rex window
+			continues on the opposite side. Default: 0.
+
+							*g:rex_default_maps*
+g:rex_default_maps	When true, bind <M-T-Left> and friends (focus),
+			<C-M-T-Left> and friends (resize), <S-M-T-Left> and
+			friends (swap), <M-T-w> (close) and <M-T-z> (zoom), the
+			keys vim-rex-navigator uses. Set before the plugin loads.
+			Default: 0.
+
 							*g:vim_rex_conflict_policy*
 g:vim_rex_conflict_policy
 			What to do when another plugin owns one of our names:
@@ -73,7 +140,7 @@ g:vim_rex_conflict_policy
 			see |rex-conflicts|.
 
 ==============================================================================
-4. CONFLICTS						*rex-conflicts*
+5. CONFLICTS						*rex-conflicts*
 
 The plugin probes before it defines anything, and never wins a name fight.
 
@@ -90,7 +157,7 @@ Another Rex plugin whose names do not collide is not a clash. That is noted
 once, so keys or commands that overlap do not come as a surprise.
 
 ==============================================================================
-5. CAPABILITIES						*rex-capabilities*
+6. CAPABILITIES						*rex-capabilities*
 
 Everything is probed once at load; nothing else calls |has()|. Each missing
 piece disables exactly one feature and is mentioned once per session.
@@ -112,14 +179,14 @@ non-unix		Refuse to load: Rex needs unix sockets
 :set statusline=%{rex#statusline()} will be available from 0.2.
 
 ==============================================================================
-6. LOG							*rex-log*
+7. LOG							*rex-log*
 
 Every failure is one |:echomsg| with the failing command and the first line of
 its error, plus an entry here. Nothing is dumped across several lines and
 nothing fails silently. The buffer keeps the last 200 entries.
 
 ==============================================================================
-7. DEVELOPMENT						*rex-development*
+8. DEVELOPMENT						*rex-development*
 
 :test/lint.sh
 	Markdown, Vim9-only purity (no Neovim, no Lua), and a Vim compile
@@ -127,8 +194,14 @@ nothing fails silently. The buffer keeps the last 200 entries.
 :vim -u NONE -N -es -S test/run.vim
 	Unit tests. No Rex, no app, no network: the CLI layer takes a fake
 	runner.
+:test/rex-half.sh
+	Lua syntax, then `rex config check` on a generated config that loads
+	rex/vim_rex.lua and calls setup() three ways.
 :test/integration/run.sh
 	The headless Rex suite: creates its own scratch session and destroys
 	it again. Skips when no server is reachable.
+:test/integration/nav.sh
+	Starts Vim in a scratch Rex pane, splits a shell beside it, and drives
+	the Vim over `rex send`; every assertion reads session.view.
 
 vim:tw=78:ts=8:noet:ft=help:norl:
