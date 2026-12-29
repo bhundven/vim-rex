@@ -19,5 +19,10 @@ jobs:
     steps:
       - uses: googleapis/release-please-action@v4
         with:
+          # GITHUB_TOKEN cannot open pull requests while this repository keeps
+          # "Allow GitHub Actions to create and approve pull requests" off, so
+          # releases need a PAT (contents: write, pull-requests: write) in the
+          # RELEASE_PLEASE_TOKEN secret. Falls back to GITHUB_TOKEN if unset.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
