@@ -1,0 +1,49 @@
+{
+  // Shared markdownlint configuration for vim-rex.
+  // Run with `markdownlint-cli2` (config is auto-discovered), or `test/lint.sh`.
+  "globs": ["**/*.md"],
+
+  // Not documentation: build output, caches, and the vendored tooling.
+  "ignores": ["node_modules/**", ".git/**", "vendor/**"],
+
+  "config": {
+    "default": true,
+
+    // Prose paragraphs and tables in doc/rex.txt-derived markdown carry long
+    // lines; wrapping them hurts diffs more than it helps reading.
+    "MD013": false,
+
+    // READMEs open with a logo, a badge row, or a one-line pitch, not with # H1.
+    "MD041": false,
+
+    // Repeated headings are normal (`### Done when` under each milestone).
+    "MD024": { "siblings_only": true },
+
+    // Keep lists and code in one consistent style.
+    "MD029": { "style": "ordered" },
+    "MD046": { "style": "fenced" },
+    "MD048": { "style": "backtick" },
+    "MD049": { "style": "asterisk" },
+    "MD050": { "style": "asterisk" },
+
+    // GitHub renders these on a repo landing page and in plugin docs.
+    "MD033": {
+      "allowed_elements": [
+        "a",
+        "br",
+        "details",
+        "img",
+        "kbd",
+        "p",
+        "picture",
+        "source",
+        "sub",
+        "summary",
+        "sup"
+      ]
+    }
+  },
+
+  "noBanner": true,
+  "showFound": false
+}
