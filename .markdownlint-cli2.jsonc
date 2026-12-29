@@ -6,7 +6,15 @@
   // Not documentation: build output, caches, the vendored tooling, and the
   // changelog, whose layout release-please owns (it writes double blank lines
   // between sections, which MD012 rejects).
-  "ignores": ["node_modules/**", ".git/**", "vendor/**", "CHANGELOG.md"],
+  // prompt.md is the local working brief, excluded from git (.git/info/exclude)
+  // and deliberately not documentation.
+  "ignores": [
+    "node_modules/**",
+    ".git/**",
+    "vendor/**",
+    "CHANGELOG.md",
+    "prompt.md"
+  ],
 
   "config": {
     "default": true,
