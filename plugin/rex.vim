@@ -19,6 +19,7 @@ import autoload 'rex/events.vim'
 import autoload 'rex/gate.vim'
 import autoload 'rex/log.vim'
 import autoload 'rex/nav.vim'
+import autoload 'rex/pane.vim'
 import autoload 'rex/status.vim'
 
 g:rex_version = cap.version
@@ -59,6 +60,12 @@ command! -nargs=1 -complete=custom,NavComplete -bar RexFocus nav.Focus(<q-args>)
 command! -nargs=1 -complete=custom,NavComplete -bar RexResize nav.Resize(<q-args>)
 command! -nargs=1 -complete=custom,NavComplete -bar RexSwap nav.Swap(<q-args>)
 command! -bar RexClose nav.Close()
+command! -nargs=* -bang -bar RexSplit pane.Split(<q-args>, <bang>0)
+command! -nargs=+ -bar RexRun pane.Run(<q-args>)
+command! -bar RexTerm pane.Term()
+command! -nargs=? -complete=custom,NavComplete -bar RexCapture pane.Capture(<q-args>)
+command! -bar RexFloat pane.Float()
+command! -nargs=? -bar RexLabel pane.Label(<q-args>)
 
 command! -nargs=? -complete=file -bar RexTarget agent.Target(<q-args>)
 command! -nargs=+ -bang -bar RexSend agent.Send(<q-args>, <bang>0)
@@ -92,6 +99,9 @@ nnoremap <silent> <Plug>(rex-comment) <ScriptCmd>comments.Add('', line('.'), lin
 xnoremap <silent> <Plug>(rex-comment) <ScriptCmd>comments.Add('', line("'<"), line("'>"))<CR>
 nnoremap <silent> <Plug>(rex-comments) <ScriptCmd>comments.Open()<CR>
 nnoremap <silent> <Plug>(rex-zoom) <ScriptCmd>nav.Zoom()<CR>
+nnoremap <silent> <Plug>(rex-split) <ScriptCmd>pane.Split('', false)<CR>
+nnoremap <silent> <Plug>(rex-capture) <ScriptCmd>pane.Capture('')<CR>
+nnoremap <silent> <Plug>(rex-float) <ScriptCmd>pane.Float()<CR>
 
 # Opt-in: the keys vim-rex-navigator uses, so a migration is one setting.
 if get(g:, 'rex_default_maps', 0)
