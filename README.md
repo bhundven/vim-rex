@@ -54,6 +54,9 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 | `:RexSend[!] {text}` | Paste text into the agent pane; `!` submits it with Enter |
 | `:RexRef[!]` | Send `path:line` or `path:first-last` for the cursor or the range; `!` submits |
 | `:RexSnippet[!]` | Send the range as a fenced code block with its path and filetype |
+| `:RexComment {note}` | Add a review comment for the line or range |
+| `:RexComments` | Show the comments in a scratch buffer: edit a note, delete a block to drop a comment |
+| `:RexCommentsSend[!]` | Send the list as one message |
 
 ## Settings
 
@@ -114,6 +117,23 @@ newlines and all. `!` submits by sending Enter as its own key event, which means
 a multi-line message is never split into several submissions. When the target
 program has bracketed paste off, a multi-line paste may still be cut short by
 the program; the plugin says so once instead of guessing.
+
+## Review comments
+
+`:RexComment {note}` on a line or a visual range collects a comment. `:RexComments`
+opens them in a scratch buffer, one block per comment:
+
+```text
+src/a.vim:12-20
+    the code
+    that was selected
+note: this is wrong because
+```
+
+That buffer is the source of truth when it is open: edit a `note:` line to
+reword it, delete a block to drop the comment, then `:RexCommentsSend` (or
+`:RexCommentsSend!` to submit). No marks, no extmarks, nothing to fall out of
+step with the text.
 
 ## Keys
 

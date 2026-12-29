@@ -212,6 +212,22 @@ A program that has bracketed paste turned off treats a newline in a paste as a
 submit, so a multi-line message can be cut short by that program. vim-rex says
 so once when it happens rather than guessing.
 
+							*rex-comments*
+Review comments live in a scratch buffer, one block per comment:
+
+	src/a.vim:12-20			the path and the range
+	    the code			the selected lines, indented
+	    that was selected
+	note: this is wrong		the note you can reword
+
+Blocks are separated by one blank line. The buffer is the source of truth when
+it is open: deleting a block drops that comment, editing a `note:` line rewrites
+it, and |:RexCommentsSend| re-reads the buffer before sending. A line that is
+not `path:line` starts nothing, so stray text is ignored rather than sent.
+
+The filetype of each range is not visible in the buffer; it is taken from the
+comment that produced the block, so a fenced snippet still says ```vim.
+
 ==============================================================================
 6. SETTINGS						*rex-settings*
 
