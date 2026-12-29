@@ -17,11 +17,12 @@ CONTENTS						*rex-contents*
 1. Requirements		|rex-require|
 2. Commands		|rex-commands|
 3. Navigation		|rex-nav|
-4. Settings		|rex-settings|
-5. Conflicts		|rex-conflicts|
-6. Capabilities		|rex-capabilities|
-7. Log			|rex-log|
-8. Development		|rex-development|
+4. Program status	|rex-status|
+5. Settings		|rex-settings|
+6. Conflicts		|rex-conflicts|
+7. Capabilities		|rex-capabilities|
+8. Log			|rex-log|
+9. Development		|rex-development|
 
 ==============================================================================
 1. REQUIREMENTS						*rex-require*
@@ -72,6 +73,13 @@ running in a plain Vim: only the Vim side of navigation is available.
 						*:RexZoom*
 :RexZoom		Zoom the Rex pane to fill its window, or back.
 
+						*:RexStatus*
+:RexStatus		Show what Vim last told Rex, or that it has not.
+:RexStatus {state} [message]
+			Report {state} to Rex by hand. {state} is idle,
+			working, done, blocked, error or clear. Everything after
+			the state becomes the one-line message.
+
 ==============================================================================
 3. NAVIGATION						*rex-nav*
 
@@ -104,7 +112,36 @@ actions `vim_rex_focus`, `vim_rex_move`, `vim_rex_resize` and `vim_rex_close`
 are registered for `rex do vim_rex_focus direction=left` and friends.
 
 ==============================================================================
-4. SETTINGS						*rex-settings*
+4. PROGRAM STATUS					*rex-status*
+
+Inside a Rex pane Vim reports what it is doing with OSC 7501, so the Rex tab,
+session picker and notifications can show it. Records are `state` plus an
+optional `kind` and a one-line `msg`.
+
+						*rex-status-states*
+working		:make or :lmake started; the message is the command
+done		the build finished with no quickfix entries
+error		the build finished with entries that are not warnings
+blocked		Vim is waiting at a hit-enter prompt, with kind=question
+idle		Vim is back in normal editing
+clear		Vim is exiting; the record is removed
+
+A quickfix entry counts as an error unless it is a warning, because :make only
+adds entries for lines that said something was wrong and gcc-style error
+formats leave entries untyped. :grep and the other quickfix commands are
+ignored: matches are not problems.
+
+Vim does not expose a `confirm()` or `inputdialog()` wait to a plugin, so those
+are reported with `:RexStatus blocked kind=question message...` when they
+matter, or not at all.
+
+Reports are deduplicated, and the same state is not sent twice inside
+|g:rex_status_interval| milliseconds; a change of state is always sent at once.
+`let g:rex_status_report = 0` turns reporting off. Without |echoraw()| or in GUI
+Vim the plugin says so once and sends nothing.
+
+==============================================================================
+5. SETTINGS						*rex-settings*
 
 							*g:rex_bin*
 g:rex_bin		The rex executable. Default: "rex".
@@ -131,6 +168,14 @@ g:rex_default_maps	When true, bind <M-T-Left> and friends (focus),
 			keys vim-rex-navigator uses. Set before the plugin loads.
 			Default: 0.
 
+							*g:rex_status_report*
+g:rex_status_report	When false, Vim reports nothing to Rex. Default: 1.
+
+							*g:rex_status_interval*
+g:rex_status_interval	Milliseconds before the same state may be reported
+			again; a different state is always sent immediately.
+			Default: 500, minimum 50.
+
 							*g:vim_rex_conflict_policy*
 g:vim_rex_conflict_policy
 			What to do when another plugin owns one of our names:
@@ -140,7 +185,7 @@ g:vim_rex_conflict_policy
 			see |rex-conflicts|.
 
 ==============================================================================
-5. CONFLICTS						*rex-conflicts*
+6. CONFLICTS						*rex-conflicts*
 
 The plugin probes before it defines anything, and never wins a name fight.
 
@@ -157,7 +202,7 @@ Another Rex plugin whose names do not collide is not a clash. That is noted
 once, so keys or commands that overlap do not come as a surprise.
 
 ==============================================================================
-6. CAPABILITIES						*rex-capabilities*
+7. CAPABILITIES						*rex-capabilities*
 
 Everything is probed once at load; nothing else calls |has()|. Each missing
 piece disables exactly one feature and is mentioned once per session.
@@ -179,14 +224,14 @@ non-unix		Refuse to load: Rex needs unix sockets
 :set statusline=%{rex#statusline()} will be available from 0.2.
 
 ==============================================================================
-7. LOG							*rex-log*
+8. LOG							*rex-log*
 
 Every failure is one |:echomsg| with the failing command and the first line of
 its error, plus an entry here. Nothing is dumped across several lines and
 nothing fails silently. The buffer keeps the last 200 entries.
 
 ==============================================================================
-8. DEVELOPMENT						*rex-development*
+9. DEVELOPMENT						*rex-development*
 
 :test/lint.sh
 	Markdown, Vim9-only purity (no Neovim, no Lua), and a Vim compile
@@ -203,5 +248,8 @@ nothing fails silently. The buffer keeps the last 200 entries.
 :test/integration/nav.sh
 	Starts Vim in a scratch Rex pane, splits a shell beside it, and drives
 	the Vim over `rex send`; every assertion reads session.view.
+:test/integration/status.sh
+	The same, for program status: the states this Vim reports are read back
+	from the server with terminal.program_status.
 
 vim:tw=78:ts=8:noet:ft=help:norl:

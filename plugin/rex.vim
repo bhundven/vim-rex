@@ -16,6 +16,7 @@ import autoload 'rex/doctor.vim'
 import autoload 'rex/gate.vim'
 import autoload 'rex/log.vim'
 import autoload 'rex/nav.vim'
+import autoload 'rex/status.vim'
 
 g:rex_version = cap.version
 
@@ -47,6 +48,7 @@ for note in cap.Notes(caps)
 endfor
 
 command! -bar RexDoctor doctor.Run()
+command! -nargs=* -complete=custom,StatusComplete -bar RexStatus StatusCmd(<q-args>)
 command! -bar RexInfo Info()
 command! -nargs=? -complete=custom,LogComplete -bar RexLog LogCmd(<q-args>)
 
@@ -82,6 +84,40 @@ if get(g:, 'rex_default_maps', 0)
   nmap <silent> <M-T-w> <Plug>(rex-close)
   nmap <silent> <M-T-z> <Plug>(rex-zoom)
 endif
+
+# Reports are only interesting inside a Rex pane, and the autocmds cost nothing
+# when they do not fire, so install them once here.
+if ctx.InRex()
+  status.Enable()
+  status.Report('idle')
+endif
+
+def StatusCmd(args: string)
+  var words = split(args)
+  if empty(words)
+    echomsg 'vim-rex: ' .. status.Describe()
+    return
+  endif
+  var state = words[0]
+  if state ==# 'clear'
+    status.Clear()
+    echomsg 'vim-rex: status cleared'
+    return
+  endif
+  if index(status.States(), state) < 0
+    echomsg printf('vim-rex: not a state: %s (use %s)', string(state),
+      join(status.States(), ', '))
+    return
+  endif
+  var reported = status.Report(state, join(words[1 :], ' '))
+  if !reported
+    echomsg printf('vim-rex: status %s was not sent to Rex (see :RexLog and :RexDoctor)', state)
+  endif
+enddef
+
+def StatusComplete(_lead: string, _cmdline: string, _cursor: number): list<string>
+  return status.States()
+enddef
 
 def NavComplete(_lead: string, _cmdline: string, _cursor: number): list<string>
   return ['left', 'down', 'up', 'right']
