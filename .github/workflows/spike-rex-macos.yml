@@ -138,20 +138,33 @@ jobs:
           echo "--- executables named rex* inside the bundle ---"
           find /Applications/Rex.app -type f -perm -111 -name 'rex*' 2>/dev/null | head
 
-      - name: Find a usable rex CLI on macOS
-        continue-on-error: true
-        run: |
-          command -v rex && rex version && exit 0
-          cand=$(find /Applications/Rex.app -type f -name 'rex*' -perm -111 2>/dev/null | head -1)
-          echo "candidate: $cand"
-          [ -n "$cand" ] && "$cand" version
-
       - name: Launch the app
         continue-on-error: true
         run: |
-          open -a Rex 2>&1 || open /Applications/Rex.app 2>&1
-          sleep 8
+          set -x
+          # `open -a Rex` fails: LaunchServices has not indexed a bundle copied
+          # seconds ago. Opening the path works.
+          open /Applications/Rex.app 2>&1 || true
+          sleep 10
           pgrep -fl 'Rex' | head -10
+
+      - name: Resolve the CLI the app installed
+        continue-on-error: true
+        run: |
+          set -x
+          # The app installs and starts its own server, with a CLI beside it and
+          # a user-scoped socket. Nothing needs installing by hand.
+          for i in $(seq 1 20); do
+            cand="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+            [ -x "$cand" ] && break
+            sleep 2
+          done
+          echo "candidate: $cand"
+          [ -x "$cand" ] || cand=/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex
+          echo "$cand" >> "$GITHUB_PATH"
+          sudo ln -sf "$cand" /usr/local/bin/rex
+          rex version
+          ls -l "$HOME/Library/Application Support/rex/server.sock" 2>/dev/null || true
 
       - name: Wait for the app to attach as a client
         continue-on-error: true
