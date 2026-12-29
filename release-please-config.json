@@ -5,6 +5,9 @@
       "release-type": "simple",
       "initial-version": "0.1.0",
       "include-component-in-tag": false,
+      "extra-files": [
+        { "type": "generic", "path": "autoload/rex/cap.vim" }
+      ],
       "bump-minor-pre-major": false,
       "changelog-sections": [
         { "type": "feat", "section": "Features" },

@@ -8,6 +8,9 @@ vim9script
 # Probing is offline: no subprocess, no Rex, no network. `rex` is probed with
 # exepath(), which walks $PATH only.
 
+# Kept in step with the release by release-please; see release-please-config.json.
+export const version = '0.1.0' # x-release-please-version
+
 var cached: dict<any> = {}
 var probed: bool = false
 

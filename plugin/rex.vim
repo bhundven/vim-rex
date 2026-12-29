@@ -16,7 +16,7 @@ import autoload 'rex/doctor.vim'
 import autoload 'rex/gate.vim'
 import autoload 'rex/log.vim'
 
-g:rex_version = '0.1.0' # x-release-please-version
+g:rex_version = cap.version
 
 if v:version < 901
   g:loaded_vim_rex = 1

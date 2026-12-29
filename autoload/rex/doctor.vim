@@ -31,8 +31,7 @@ export def Lines(): list<string>
 enddef
 
 export def Version(): string
-  var version = get(g:, 'rex_version', 'unknown')
-  return type(version) == v:t_string ? version : string(version)
+  return cap.version
 enddef
 
 def RexLine(caps: dict<any>): string
