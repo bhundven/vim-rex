@@ -109,7 +109,7 @@ enddef
 export def Enabled(caps: dict<any>): list<string>
   var names: list<string> = []
   for [name, value] in items({
-    vim9: caps.vim9,
+    vim9script: caps.vim9,
     unix: caps.unix,
     job: caps.jobs,
     timers: caps.timers,

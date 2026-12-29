@@ -99,7 +99,7 @@ def EnabledListsOnFeatures()
   caps.popupwin = false
   var names = cap.Enabled(caps)
   t.Eq(['block', 'echoraw', 'getregion', 'job', 'matchfuzzy', 'rex', 'timers',
-    'unix', 'vim9'], names, 'enabled features are sorted and complete')
+    'unix', 'vim9script'], names, 'enabled features are sorted and complete')
 enddef
 
 def RexBinHonoursTheSetting()
