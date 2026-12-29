@@ -205,10 +205,12 @@ one feature with one message per session, and `:RexDoctor` lists the rest.
 ## Development
 
 ```sh
-test/lint.sh                        # markdown, Vim9-only purity, Vim compile check
+test/lint.sh                        # markdown, Vim9 purity, shell, client actions, compile
 test/rex-half.sh                    # Lua syntax + `rex config check` of the Rex half
 test/run.sh                         # unit tests, no Rex needed
 test/integration/run.sh             # scratch Rex session; skips without a server
+test/integration/api-contract.sh    # the Rex API surface we depend on, by name
+test/integration/screenlib.sh       # the screen helpers, incl. that they fail when they should
 test/integration/nav.sh             # a real Vim in a real Rex pane; same skip
 test/integration/status.sh          # OSC 7501 from a pane Vim, read back from the server
 test/integration/events.sh          # another pane's status, read from rex#statusline()
@@ -216,8 +218,11 @@ test/integration/agent.sh           # real sends into a real pane, read back byt
 test/integration/pane.sh            # split, runner reuse, capture, label, float
 ```
 
-CI runs all three. The integration suite creates and destroys its own session and
-never touches yours.
+CI runs every suite. The integration ones create and destroy their own session
+and never touch yours, and they skip themselves where no Rex server is
+reachable. Set `VIM_REX_REQUIRE_REX=1` wherever rex is supposed to be present:
+a missing rex or server then fails the suite instead of skipping it, so a green
+run cannot mean "never ran".
 
 ## License
 

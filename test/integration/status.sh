@@ -24,6 +24,11 @@ for arg in "$@"; do
   esac
 done
 
+# A required dependency is not optional: fail instead of skipping when asked.
+# shellcheck source=../lib/skip.sh
+source "$root/test/lib/skip.sh"
+require_rex status
+
 status=0
 failures=0
 passed() { printf 'status: ok   %s\n' "$*"; }
@@ -36,6 +41,9 @@ rex api call session.list >/dev/null 2>&1 || {
   echo "status: skip (no Rex server reachable at ${REX_SERVER:-the default socket})"
   exit 0
 }
+
+# shellcheck source=../lib/screen.sh
+source "$root/test/lib/screen.sh"
 
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
@@ -72,8 +80,10 @@ wait_for() {
 }
 
 vim_cmd() {
-  rex send -b "$block" "$1" >/dev/null 2>"$err"
-  rex send-key -b "$block" enter >/dev/null 2>>"$err"
+  rex send -s "$session" -b "$block" "$1" >/dev/null 2>"$err" ||
+    failed "rex send to $block: $(head -1 "$err")"
+  rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err" ||
+    failed "rex send-key to $block: $(head -1 "$err")"
 }
 
 # 1. Scratch session with Vim running the plugin ------------------------------
@@ -88,8 +98,8 @@ passed "created $session with $block"
 
 # shortmess+=at keeps a chatty :make from parking Vim on "Press ENTER", which
 # would block the quickfix events this suite is about (and is rude to look at).
-rex send -b "$block" "vim -u NONE -N --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at'" >/dev/null 2>"$err"
-rex send-key -b "$block" enter >/dev/null 2>>"$err"
+rex send -s "$session" -b "$block" "vim -u NONE -N --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile'" >/dev/null 2>"$err"
+rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err"
 
 foreground=""
 for _ in $(seq 1 100); do
@@ -101,7 +111,7 @@ done
 if [[ $foreground == vim ]]; then
   passed "vim started in the pane"
 else
-  failed "vim did not start (foreground=${foreground:-?})"
+  failed "vim did not start (foreground=${foreground:-?}): $(head -1 "$err")"
   exit "$status"
 fi
 
@@ -156,6 +166,8 @@ if wait_for "cleared" 'r == {}' 5; then
 else
   failed "RexStatus clear left a record behind"
 fi
+
+check_screen "after the status checks" "$session" "$block"
 
 echo
 if ((status == 0)); then

@@ -33,13 +33,18 @@ report=$(mktemp)
 err=$(mktemp)
 trap 'rm -f "$report" "$err"' EXIT
 
-VIM_REX_TEST_REPORT=$report vim -u NONE -N -es -S test/run.vim </dev/null 2>"$err"
+# The unit suite declares it needs no Rex, so do not leak this shell's Rex
+# environment into it: with $REX_BLOCK set, capability probes see a pane that
+# the tests assert is absent.
+rex_env=(env -u REX_BLOCK -u REX_SERVER -u REX_CLIENT)
+
+VIM_REX_TEST_REPORT=$report "${rex_env[@]}" vim -u NONE -N -es -S test/run.vim </dev/null 2>"$err"
 status=$?
 
 # A script that fails to compile never reaches the report and says nothing on
 # stderr; one verbose run is enough to name the file and line.
 if [[ ! -s $report ]]; then
-  VIM_REX_TEST_REPORT=$report vim -u NONE -N -es -V1 -S test/run.vim \
+  VIM_REX_TEST_REPORT=$report "${rex_env[@]}" vim -u NONE -N -es -V1 -S test/run.vim \
     </dev/null >/dev/null 2>"$err"
 fi
 

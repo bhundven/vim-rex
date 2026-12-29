@@ -368,8 +368,8 @@ nothing fails silently. The buffer keeps the last 200 entries.
 10. DEVELOPMENT						*rex-development*
 
 :test/lint.sh
-	Markdown, Vim9-only purity (no Neovim, no Lua), and a Vim compile
-        check of every script.
+	Markdown, Vim9-only purity (no Neovim, no Lua), shell syntax, the
+	client-action rule, and a Vim compile check of every script.
 :vim -u NONE -N -es -S test/run.vim
 	Unit tests. No Rex, no app, no network: the CLI layer takes a fake
 	runner.
@@ -388,10 +388,24 @@ nothing fails silently. The buffer keeps the last 200 entries.
 :test/integration/pane.sh
 	Split, run, capture, label, float and close against a real session,
 	reading session.view after each step.
+:test/integration/api-contract.sh
+	What the plugin depends on in Rex, asserted by name: the API revision,
+	every `rex api describe` method we call, every CLI subcommand we run, and
+	the reply shapes and event envelope we parse. Rex renaming a field fails
+	here instead of somewhere confusing.
+:test/integration/screenlib.sh
+	The screen helpers in test/lib/screen.sh, tested against a pane that is
+	dirtied on purpose: they must report a drawn error and a "Press ENTER"
+	prompt, or every assertion built on them is decoration.
 :test/integration/agent.sh
 	A real Vim sends into a real pane that writes what it receives to a file,
 	so the paste, the refs, the snippet and the submit are compared byte for
 	byte. It also fails on any error in Vim's message area and on a pane
 	waiting at "Press ENTER".
+
+Each Rex suite skips itself and exits 0 when rex or a server is missing, so a
+bare runner stays green. Where Rex is meant to be present, export
+`VIM_REX_REQUIRE_REX=1`: the same condition then fails the suite, and a green
+run means the checks actually ran.
 
 vim:tw=78:ts=8:noet:ft=help:norl:

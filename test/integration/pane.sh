@@ -24,6 +24,11 @@ for arg in "$@"; do
   esac
 done
 
+# A required dependency is not optional: fail instead of skipping when asked.
+# shellcheck source=../lib/skip.sh
+source "$root/test/lib/skip.sh"
+require_rex pane
+
 status=0
 failures=0
 passed() { printf 'pane: ok   %s\n' "$*"; }
@@ -36,6 +41,9 @@ rex api call session.list >/dev/null 2>&1 || {
   echo "pane: skip (no Rex server reachable at ${REX_SERVER:-the default socket})"
   exit 0
 }
+
+# shellcheck source=../lib/screen.sh
+source "$root/test/lib/screen.sh"
 
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
@@ -52,8 +60,10 @@ cleanup() {
 trap cleanup EXIT
 
 vim_cmd() {
-  rex send -b "$block" "$1" >/dev/null 2>"$err"
-  rex send-key -b "$block" enter >/dev/null 2>>"$err"
+  rex send -s "$session" -b "$block" "$1" >/dev/null 2>"$err" ||
+    failed "rex send to $block: $(head -1 "$err")"
+  rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err" ||
+    failed "rex send-key to $block: $(head -1 "$err")"
 }
 
 view() {
@@ -111,8 +121,8 @@ session=$(printf '%s' "$created" | json 'd["session_id"]')
 block=$(printf '%s' "$created" | json 'd["initial_windows"][0]["block_ids"][0]')
 passed "created $session with $block"
 
-rex send -b "$block" "vim -u NONE -N --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile' --cmd 'cd $workdir'" >/dev/null 2>"$err"
-rex send-key -b "$block" enter >/dev/null 2>>"$err"
+rex send -s "$session" -b "$block" "vim -u NONE -N --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile' --cmd 'cd $workdir'" >/dev/null 2>"$err"
+rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err"
 foreground=""
 for _ in $(seq 1 100); do
   foreground=$(rex api call -s "$session" com.superlogical.terminal.process \
@@ -123,7 +133,7 @@ done
 if [[ $foreground == vim ]]; then
   passed "vim started with the plugin"
 else
-  failed "vim did not start (foreground=${foreground:-?})"
+  failed "vim did not start (foreground=${foreground:-?}): $(head -1 "$err")"
   exit "$status"
 fi
 
@@ -172,6 +182,18 @@ if [[ -s $workdir/capture.txt ]]; then
 else
   failed "RexCapture wrote nothing"
 fi
+
+# 4b. The same capture, seen the way a human sees it -----------------------
+# The buffer check above proves the text arrived; this proves Vim is drawing it
+# and is not parked on a prompt, which no buffer read can show. Reading the
+# screen needs no app: it is the server's emulator state.
+if screen_wait "$session" "$block" 'second-run' 10; then
+  passed "the captured output is drawn in the Vim pane"
+else
+  failed "the captured output never appeared on screen"
+  screen_tail "$session" "$block" 8 | sed 's/^/  | /' >&2
+fi
+check_screen "after the capture" "$session" "$block"
 check_messages "after split, run and capture"
 
 # 5. :RexLabel renames our pane ------------------------------------------

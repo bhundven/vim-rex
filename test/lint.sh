@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Lint the repository: markdown, Vim9-only purity, and Vim script.
+# Lint the repository: markdown, Vim9-only purity, shell syntax, client actions,
+# and Vim script.
 #
 #   test/lint.sh            run everything; the Vim9 compiler check gates
 #   test/lint.sh --help     show this text
@@ -102,7 +103,50 @@ PY
   fi
 fi
 
-# 4. Vim compiles it ---------------------------------------------------------
+# 4. Shell syntax ------------------------------------------------------------
+# The harnesses are bash and a syntax error there reads as a test failure.
+mapfile -t shell_files < <(
+  git ls-files -co --exclude-standard -- '*.sh' 2>/dev/null ||
+    find . -name '*.sh' -not -path './.git/*'
+)
+if ((${#shell_files[@]} == 0)); then
+  echo "lint: skip shell syntax (no shell scripts)"
+else
+  shell_bad=""
+  for file in "${shell_files[@]}"; do
+    if ! message=$(bash -n "$file" 2>&1); then
+      shell_bad+="  $file: $(printf '%s' "$message" | head -1)"$'\n'
+    fi
+  done
+  if [[ -n $shell_bad ]]; then
+    printf '%s' "$shell_bad"
+    failed "shell syntax"
+  else
+    passed "shell syntax (${#shell_files[@]} scripts)"
+  fi
+fi
+
+# 5. No client actions in the plugin -----------------------------------------
+# Client actions need Remote Control, which is off by default in the app, so
+# neither the plugin nor its tests may depend on one: they would pass here and
+# fail on a secured machine. Reads are fine (`rex -C C api call client.keymap`
+# works with it off); `rex do` and `rex -C` are the writes. Only the doctor may
+# look at a client, and only behind ctx.has_client().
+if ((${#vim_files[@]} == 0)); then
+  echo "lint: skip client actions (no Vim scripts yet)"
+else
+  client_re="(Run|RunSync)\([[:space:]]*\[[[:space:]]*['\"](do|-C)['\"]|client\.perform"
+  hits=$(grep -nE "$client_re" -- "${vim_files[@]}" 2>/dev/null |
+    grep -vE '^autoload/rex/doctor\.vim:')
+  if [[ -n $hits ]]; then
+    printf '%s\n' "$hits" | sed 's/^/  /'
+    failed "client actions (needs Remote Control; only doctor.vim may, behind ctx.has_client())"
+  else
+    passed "no client actions in core paths"
+  fi
+fi
+
+# 6. Vim compiles it ---------------------------------------------------------
 # The authoritative Vim9 check: Vim itself. It catches syntax errors, type
 # errors, bad imports, and errors that Vim reports without throwing.
 if ! command -v vim >/dev/null 2>&1; then

@@ -28,6 +28,11 @@ for arg in "$@"; do
   esac
 done
 
+# A required dependency is not optional: fail instead of skipping when asked.
+# shellcheck source=../lib/skip.sh
+source "$root/test/lib/skip.sh"
+require_rex integration
+
 status=0
 failures=0
 passed() { printf 'integration: ok   %s\n' "$*"; }
