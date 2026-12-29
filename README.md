@@ -218,3 +218,7 @@ test/integration/pane.sh            # split, runner reuse, capture, label, float
 
 CI runs all three. The integration suite creates and destroys its own session and
 never touches yours.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
