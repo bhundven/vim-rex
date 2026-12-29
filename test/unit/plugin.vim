@@ -55,6 +55,15 @@ def ConflictDefinesNothing()
   t.Match(':Rex', get(got, 'messages', ''), 'the message names the command')
 enddef
 
+def LoadsInsideAPane()
+  var got = Load('pane')
+  t.Eq('1', get(got, 'loaded', ''), 'the plugin loads inside a Rex pane')
+  t.Eq('0', get(got, 'errors', ''), 'no errors: ' .. get(got, 'messages', ''))
+  t.Eq('0', get(got, 'conflicts', ''), 'no conflict inside a pane')
+  t.NotMatch('not inside a Rex pane', get(got, 'messages', ''),
+    'the outside-Rex hint is not raised inside a pane')
+enddef
+
 def SecondLoadIsQuiet()
   var got = Load('twice')
   t.Eq('1', get(got, 'loaded', ''), 'still loaded')
@@ -64,5 +73,6 @@ def SecondLoadIsQuiet()
 enddef
 
 t.Test('plugin: loads outside Rex with one hint', CleanLoadOutsideRex)
+t.Test('plugin: loads inside a Rex pane', LoadsInsideAPane)
 t.Test('plugin: a foreign :Rex stops the load', ConflictDefinesNothing)
 t.Test('plugin: a second load is quiet', SecondLoadIsQuiet)

@@ -3,11 +3,12 @@
 "
 " Environment:
 "   $VIM_REX_ROOT         repository to load the plugin from
-"   $VIM_REX_LOAD_MODE    clean | conflict | twice
+"   $VIM_REX_LOAD_MODE    clean | conflict | twice | pane
 "   $VIM_REX_LOAD_REPORT  file to write the answer to
 let s:root = $VIM_REX_ROOT
-" The case under test is always "outside Rex", whatever the caller's shell had.
-let $REX_BLOCK = ''
+" The case under test is "outside Rex" unless the pane mode asks otherwise,
+" whatever the caller's shell had.
+let $REX_BLOCK = $VIM_REX_LOAD_MODE ==# 'pane' ? 'block:01a2bf33-0000-7000' : ''
 
 if $VIM_REX_LOAD_MODE ==# 'conflict'
   " Stand in for yasuhiroki/rex.vim: same guard variable and same :Rex command.
