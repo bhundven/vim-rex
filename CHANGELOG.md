@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0](https://github.com/bhundven/vim-rex/compare/v0.1.0...v0.2.0) (2026-12-29)
+
+
+### Features
+
+* **agent:** discover the agent pane and send it context ([#9](https://github.com/bhundven/vim-rex/issues/9)) ([21ac96f](https://github.com/bhundven/vim-rex/commit/21ac96f070a9df29c151656e7b3f5b85e1579c0b78ef6f4a9416b71b910bbac7))
+* **comments:** collect review comments and send them as one message ([#11](https://github.com/bhundven/vim-rex/issues/11)) ([ce2aa37](https://github.com/bhundven/vim-rex/commit/ce2aa37cb1b50406cc5a7ae578bd401a6dd3d4284b182c8f8722be4213e75bee))
+* **pane:** split, run, capture, float and label panes ([#12](https://github.com/bhundven/vim-rex/issues/12)) ([890503b](https://github.com/bhundven/vim-rex/commit/890503bac520e2791c35482566dbbc11809230340b806b49c9b29d147134a073))
+
 ## 0.1.0 (2026-12-29)
 
 
