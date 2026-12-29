@@ -6,6 +6,8 @@
 "   $VIM_REX_LOAD_MODE    clean | conflict | twice
 "   $VIM_REX_LOAD_REPORT  file to write the answer to
 let s:root = $VIM_REX_ROOT
+" The case under test is always "outside Rex", whatever the caller's shell had.
+let $REX_BLOCK = ''
 
 if $VIM_REX_LOAD_MODE ==# 'conflict'
   " Stand in for yasuhiroki/rex.vim: same guard variable and same :Rex command.
