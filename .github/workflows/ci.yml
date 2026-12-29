@@ -48,7 +48,7 @@ jobs:
         run: vim --version | head -3
 
       - name: Unit tests
-        run: vim -u NONE -N -es -S test/run.vim
+        run: test/run.sh
 
       # No Rex on a hosted runner: the harness skips itself and exits 0.
       - name: Integration tests

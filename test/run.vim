@@ -23,12 +23,15 @@ endfor
 
 var lines = t.Report()
 if !empty($VIM_REX_TEST_REPORT)
+  # A caller (test/run.sh, CI) shows the report itself, which is the only thing
+  # that works when stdout is not a terminal.
   writefile(lines, $VIM_REX_TEST_REPORT)
+else
+  # `:echo` is invisible in silent Ex mode; a one-shot cat is not.
+  var report = tempname()
+  writefile(lines, report)
+  execute 'silent !cat ' .. shellescape(report)
+  delete(report)
 endif
-# `:echo` is invisible in silent Ex mode; a one-shot cat is not.
-var report = tempname()
-writefile(lines, report)
-execute 'silent !cat ' .. shellescape(report)
-delete(report)
 
 execute 'cquit ' .. (t.Failed() > 0 ? 1 : 0)
