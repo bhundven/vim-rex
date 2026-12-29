@@ -59,3 +59,6 @@ jobs:
 
       - name: "Integration: navigation"
         run: test/integration/nav.sh
+
+      - name: "Integration: program status"
+        run: test/integration/status.sh

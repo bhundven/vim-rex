@@ -4,9 +4,9 @@ Vim 9 and [Rex](https://www.superlogical.com/rex) as one workspace: navigate
 between Vim windows and Rex panes, report what Vim is doing to Rex, and hand
 `path:line` context to a coding agent in a nearby pane.
 
-**Status: navigation works, program status and the agent bridge are next.**
-Focus, resize, swap, close and zoom work inside a Vim pane and from the Rex
-side; see [doc/rex.txt](doc/rex.txt).
+**Status: navigation and program status work; the agent bridge is next.** Vim
+moves through Rex panes and tells Rex what it is doing (`working`, `done`,
+`error`, `blocked`) over OSC 7501; see [doc/rex.txt](doc/rex.txt).
 
 ## Requirements
 
@@ -48,6 +48,7 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 | `:RexSwap {left\|right\|up\|down}` | Put this pane where the neighbouring Rex pane is |
 | `:RexClose` | Close the Vim window, else the Rex pane |
 | `:RexZoom` | Zoom the Rex pane to fill its window, or back |
+| `:RexStatus [{state} [message]]` | Report a state to Rex by hand, or show what Vim last reported |
 
 ## Settings
 
@@ -59,8 +60,25 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 | `g:rex_resize_amount` | `5` | Percent of the split moved by one `:RexResize` |
 | `g:rex_focus_wrap` | `0` | Wrap focus around the edges of a Rex window |
 | `g:rex_default_maps` | `0` | Bind the `<M-T-Arrow>` keys `vim-rex-navigator` users know |
+| `g:rex_status_report` | `1` | Report Vim's state to Rex with OSC 7501 |
+| `g:rex_status_interval` | `500` | Milliseconds before the same state may be reported again |
 | `g:rex_status_report` | `1` | Report Vim's state to Rex with OSC 7501 (from 0.2) |
 | `g:vim_rex_conflict_policy` | `'abort'` | `abort`, `warn` or `ignore` on a name clash with another plugin |
+
+## Program status
+
+Inside a Rex pane Vim reports what it is doing, so the Rex tab and session
+picker can show it:
+
+- `working` while `:make` or `:lmake` runs, `done` or `error` when it finishes,
+  with the error count in the message;
+- `blocked` with `kind=question` while Vim waits at a hit-enter prompt;
+- `idle` when it comes back, `clear` when Vim exits;
+- `:RexStatus {state} [message]` for anything else, including a `confirm()` or
+  `inputdialog()` wait, which Vim does not expose to a plugin.
+
+`let g:rex_status_report = 0` turns all of it off. Without `echoraw()`, or in
+GUI Vim, the plugin says so once and stays quiet.
 
 ## Keys
 
@@ -128,6 +146,7 @@ test/rex-half.sh                    # Lua syntax + `rex config check` of the Rex
 test/run.sh                         # unit tests, no Rex needed
 test/integration/run.sh             # scratch Rex session; skips without a server
 test/integration/nav.sh             # a real Vim in a real Rex pane; same skip
+test/integration/status.sh          # OSC 7501 from a pane Vim, read back from the server
 ```
 
 CI runs all three. The integration suite creates and destroys its own session and
