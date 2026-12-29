@@ -407,6 +407,11 @@ export def Send(text: string, submit: bool)
   Resolve((block: string) => DoSend(block, text, submit))
 enddef
 
+# Send to a named block, for callers that already know where it goes.
+export def SendTo(block: string, text: string, submit: bool)
+  DoSend(block, text, submit)
+enddef
+
 def DoSend(block: string, text: string, submit: bool)
   if empty(block)
     Warn('no agent pane: start one, or pin it with :RexTarget {block}')

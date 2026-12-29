@@ -98,6 +98,34 @@ running in a plain Vim: only the Vim side of navigation is available.
 :[range]RexSnippet	Send the range the same way.
 :RexSnippet!		And submit.
 
+						*:RexSplit*
+:RexSplit [command]	A pane below this one. With [command], it runs that
+			command through your login shell.
+:RexSplit! [command]	The same, to the right.
+			|g:rex_split_ratio| decides how much space it gets.
+
+						*:RexRun*
+:RexRun {command}	Run {command} in the one runner pane, creating it on
+			first use. The pane carries |g:rex_runner_label|, so the
+			next :RexRun finds it again instead of piling up panes.
+
+						*:RexTerm*
+:RexTerm		Go to the runner pane, creating it without running
+			anything when it does not exist yet.
+
+						*:RexCapture*
+:RexCapture		Put this pane's screen and scrollback in a scratch
+			buffer.
+:RexCapture {pane}	Capture that pane instead: a block id, a label, or
+			the end of a block id.
+
+						*:RexFloat*
+:RexFloat		Move this pane out of the layout and into a floating
+			layer over its window.
+
+						*:RexLabel*
+:RexLabel {name}	Name this pane. An empty name restores the default.
+
 						*:RexStatus*
 :RexStatus		Show what Vim last told Rex, or that it has not.
 :RexStatus {state} [message]
@@ -256,6 +284,19 @@ g:rex_default_maps	When true, bind <M-T-Left> and friends (focus),
 			keys vim-rex-navigator uses. Set before the plugin loads.
 			Default: 0.
 
+							*g:rex_runner_label*
+g:rex_runner_label	The label :RexRun looks for and gives the pane it
+			creates. Default: "rex-runner".
+
+							*g:rex_split_ratio*
+g:rex_split_ratio	Percent of the split that a new pane gets. Default:
+			40, kept between 10 and 90.
+
+							*g:rex_runner_delay*
+g:rex_runner_delay	Milliseconds to wait before typing into a freshly
+			created runner, which has not read a line yet.
+			Default: 300.
+
 							*g:rex_agents*
 g:rex_agents		Program names that count as an agent pane. Default:
 			pi, opencode, claude, codex, gemini, omp, amp, aider,
@@ -344,6 +385,9 @@ nothing fails silently. The buffer keeps the last 200 entries.
 :test/integration/status.sh
 	The same, for program status: the states this Vim reports are read back
 	from the server with terminal.program_status.
+:test/integration/pane.sh
+	Split, run, capture, label, float and close against a real session,
+	reading session.view after each step.
 :test/integration/agent.sh
 	A real Vim sends into a real pane that writes what it receives to a file,
 	so the paste, the refs, the snippet and the submit are compared byte for

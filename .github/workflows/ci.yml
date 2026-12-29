@@ -68,3 +68,6 @@ jobs:
 
       - name: "Integration: agent bridge"
         run: test/integration/agent.sh
+
+      - name: "Integration: panes"
+        run: test/integration/pane.sh

@@ -4,10 +4,10 @@ Vim 9 and [Rex](https://www.superlogical.com/rex) as one workspace: navigate
 between Vim windows and Rex panes, report what Vim is doing to Rex, and hand
 `path:line` context to a coding agent in a nearby pane.
 
-**Status: navigation, program status and the agent bridge work.** Vim moves
-through Rex panes, tells Rex what it is doing (`working`, `done`, `error`,
-`blocked`) over OSC 7501, and hands `path:line`, fenced snippets and text to the
-coding agent in a nearby pane; see [doc/rex.txt](doc/rex.txt).
+**Status: M0–M4 are in.** Vim moves through Rex panes, tells Rex what it is
+doing (`working`, `done`, `error`, `blocked`) over OSC 7501, hands `path:line`,
+fenced snippets, text and review comments to the coding agent in a nearby pane,
+and creates, reuses and captures panes; see [doc/rex.txt](doc/rex.txt).
 
 ## Requirements
 
@@ -57,6 +57,12 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 | `:RexComment {note}` | Add a review comment for the line or range |
 | `:RexComments` | Show the comments in a scratch buffer: edit a note, delete a block to drop a comment |
 | `:RexCommentsSend[!]` | Send the list as one message |
+| `:RexSplit[!] [command]` | A pane below (or right with `!`), running `command` through your shell |
+| `:RexRun {command}` | Run it in one reusable runner pane, created on first use |
+| `:RexTerm` | Show that runner pane |
+| `:RexCapture [pane]` | The pane's screen and scrollback, in a scratch buffer |
+| `:RexFloat` | Move this pane into a floating layer |
+| `:RexLabel [name]` | Name this pane |
 
 ## Settings
 
@@ -71,6 +77,9 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 | `g:rex_status_report` | `1` | Report Vim's state to Rex with OSC 7501 |
 | `g:rex_status_interval` | `500` | Milliseconds before the same state may be reported again |
 | `g:rex_agents` | `pi`, `opencode`, `claude`, `codex`, `gemini`, … | Which foreground programs count as an agent |
+| `g:rex_runner_label` | `'rex-runner'` | The label `:RexRun` looks for, and creates |
+| `g:rex_split_ratio` | `40` | Percent of the split `:RexSplit` gives the new pane |
+| `g:rex_runner_delay` | `300` | Milliseconds to wait before typing into a fresh runner |
 | `g:rex_status_report` | `1` | Report Vim's state to Rex with OSC 7501 (from 0.2) |
 | `g:vim_rex_conflict_policy` | `'abort'` | `abort`, `warn` or `ignore` on a name clash with another plugin |
 
@@ -204,6 +213,7 @@ test/integration/nav.sh             # a real Vim in a real Rex pane; same skip
 test/integration/status.sh          # OSC 7501 from a pane Vim, read back from the server
 test/integration/events.sh          # another pane's status, read from rex#statusline()
 test/integration/agent.sh           # real sends into a real pane, read back byte for byte
+test/integration/pane.sh            # split, runner reuse, capture, label, float
 ```
 
 CI runs all three. The integration suite creates and destroys its own session and
