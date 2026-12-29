@@ -80,6 +80,17 @@ picker can show it:
 `let g:rex_status_report = 0` turns all of it off. Without `echoraw()`, or in
 GUI Vim, the plugin says so once and stays quiet.
 
+The other direction comes free: a long-lived `rex events` job keeps a cache of
+the other panes, and `rex#statusline()` shows the busy ones by their title, the
+app they report, or the program in the foreground:
+
+```vim
+set statusline=%{rex#statusline()}
+```
+
+It is empty unless something is actually working, waiting or failing, and it
+leaves your own pane out — Rex already shows what Vim is doing.
+
 ## Keys
 
 Every command has a `<Plug>` target: `<Plug>(rex-nav-left)`,
@@ -147,6 +158,7 @@ test/run.sh                         # unit tests, no Rex needed
 test/integration/run.sh             # scratch Rex session; skips without a server
 test/integration/nav.sh             # a real Vim in a real Rex pane; same skip
 test/integration/status.sh          # OSC 7501 from a pane Vim, read back from the server
+test/integration/events.sh          # another pane's status, read from rex#statusline()
 ```
 
 CI runs all three. The integration suite creates and destroys its own session and

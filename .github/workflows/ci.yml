@@ -62,3 +62,6 @@ jobs:
 
       - name: "Integration: program status"
         run: test/integration/status.sh
+
+      - name: "Integration: events and statusline"
+        run: test/integration/events.sh

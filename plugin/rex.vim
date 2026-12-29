@@ -13,6 +13,7 @@ import autoload 'rex/cap.vim'
 import autoload 'rex/cli.vim'
 import autoload 'rex/ctx.vim'
 import autoload 'rex/doctor.vim'
+import autoload 'rex/events.vim'
 import autoload 'rex/gate.vim'
 import autoload 'rex/log.vim'
 import autoload 'rex/nav.vim'
@@ -90,6 +91,7 @@ endif
 if ctx.InRex()
   status.Enable()
   status.Report('idle')
+  events.Start()
 endif
 
 def StatusCmd(args: string)

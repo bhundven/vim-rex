@@ -5,6 +5,7 @@ vim9script
 import autoload 'rex/cap.vim'
 import autoload 'rex/cli.vim'
 import autoload 'rex/ctx.vim'
+import autoload 'rex/events.vim'
 import autoload 'rex/gate.vim'
 import autoload 'rex/log.vim'
 
@@ -25,6 +26,7 @@ export def Lines(): list<string>
   add(lines, RexLine(caps))
   lines += PaneLines()
   add(lines, ClientLine())
+  add(lines, EventLine())
   lines += ConflictLines()
   add(lines, 'settings: ' .. Settings())
   return lines
@@ -67,6 +69,13 @@ def ClientLine(): string
   endif
   return printf('client: %s %s on %s (%s)', client.name, client.version,
     client.platform, client.label)
+enddef
+
+def EventLine(): string
+  if !ctx.InRex()
+    return 'events: not in a pane'
+  endif
+  return printf('events: %s', events.Running() ? 'running' : 'stopped')
 enddef
 
 def ConflictLines(): list<string>
