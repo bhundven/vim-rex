@@ -18,11 +18,12 @@ CONTENTS						*rex-contents*
 2. Commands		|rex-commands|
 3. Navigation		|rex-nav|
 4. Program status	|rex-status|
-5. Settings		|rex-settings|
-6. Conflicts		|rex-conflicts|
-7. Capabilities		|rex-capabilities|
-8. Log			|rex-log|
-9. Development		|rex-development|
+5. The agent bridge	|rex-agent|
+6. Settings		|rex-settings|
+7. Conflicts		|rex-conflicts|
+8. Capabilities		|rex-capabilities|
+9. Log			|rex-log|
+10. Development		|rex-development|
 
 ==============================================================================
 1. REQUIREMENTS						*rex-require*
@@ -72,6 +73,30 @@ running in a plain Vim: only the Vim side of navigation is available.
 
 						*:RexZoom*
 :RexZoom		Zoom the Rex pane to fill its window, or back.
+
+						*:RexTarget*
+:RexTarget		List the agent panes found and say which one would get
+			the next message.
+:RexTarget {pane}	Send context there from now on. {pane} is a block id,
+			a label such as `pi`, a title, or the beginning of a
+			block id. Any pane can be pinned, not only an agent.
+:RexTarget clear	Forget the pin; the next send chooses again.
+
+						*:RexSend*
+:RexSend {text}		Paste {text} into the agent pane without submitting.
+:RexSend! {text}	Paste it and press Enter, as its own key event, so a
+			multi-line {text} is one submission and not several.
+
+						*:RexRef*
+:RexRef			Send `path:line` for the cursor line.
+:RexRef!		Same, and submit.
+:[range]RexRef		Send `path:first-last` for the range.
+
+						*:RexSnippet*
+:RexSnippet		Send the cursor line as a fenced block with its path
+			and the buffer's filetype.
+:[range]RexSnippet	Send the range the same way.
+:RexSnippet!		And submit.
 
 						*:RexStatus*
 :RexStatus		Show what Vim last told Rex, or that it has not.
@@ -160,7 +185,35 @@ running. Events also arrive as autocommands:
 	RexLayoutChanged	a window's layout changed (debounced)
 
 ==============================================================================
-5. SETTINGS						*rex-settings*
+5. THE AGENT BRIDGE					*rex-agent*
+
+The commands above send to one pane: the pinned one, the one used last, or the
+only agent pane open. With several agents open and nothing chosen, vim-rex asks
+which one.
+
+						*rex-agent-discovery*
+Discovery is measured, not guessed. Rex reports the foreground process of every
+terminal, and node-based agents look like this:
+
+	pi		{name: node, argv0: pi}	    and program status app=pi
+	opencode	{name: opencode.exe, argv0: opencode}   and no status
+
+So the label is the first of `script`, `argv0` and `name`, without a directory
+or a `.exe`; the program status `app` is a second opinion. Anything in
+|g:rex_agents| counts, and agent panes are preferred over other panes when a
+name matches more than one.
+
+						*rex-agent-send*
+Text is delivered as a paste through the server, which keeps it exact: tabs,
+newlines and trailing spaces arrive as they are. `!` submits by sending Enter as
+its own key event, so a multi-line message is one submission.
+
+A program that has bracketed paste turned off treats a newline in a paste as a
+submit, so a multi-line message can be cut short by that program. vim-rex says
+so once when it happens rather than guessing.
+
+==============================================================================
+6. SETTINGS						*rex-settings*
 
 							*g:rex_bin*
 g:rex_bin		The rex executable. Default: "rex".
@@ -187,6 +240,11 @@ g:rex_default_maps	When true, bind <M-T-Left> and friends (focus),
 			keys vim-rex-navigator uses. Set before the plugin loads.
 			Default: 0.
 
+							*g:rex_agents*
+g:rex_agents		Program names that count as an agent pane. Default:
+			pi, opencode, claude, codex, gemini, omp, amp, aider,
+			crush, copilot and cursor-agent.
+
 							*g:rex_status_report*
 g:rex_status_report	When false, Vim reports nothing to Rex. Default: 1.
 
@@ -204,7 +262,7 @@ g:vim_rex_conflict_policy
 			see |rex-conflicts|.
 
 ==============================================================================
-6. CONFLICTS						*rex-conflicts*
+7. CONFLICTS						*rex-conflicts*
 
 The plugin probes before it defines anything, and never wins a name fight.
 
@@ -221,7 +279,7 @@ Another Rex plugin whose names do not collide is not a clash. That is noted
 once, so keys or commands that overlap do not come as a surprise.
 
 ==============================================================================
-7. CAPABILITIES						*rex-capabilities*
+8. CAPABILITIES						*rex-capabilities*
 
 Everything is probed once at load; nothing else calls |has()|. Each missing
 piece disables exactly one feature and is mentioned once per session.
@@ -243,14 +301,14 @@ non-unix		Refuse to load: Rex needs unix sockets
 :set statusline=%{rex#statusline()} will be available from 0.2.
 
 ==============================================================================
-8. LOG							*rex-log*
+9. LOG							*rex-log*
 
 Every failure is one |:echomsg| with the failing command and the first line of
 its error, plus an entry here. Nothing is dumped across several lines and
 nothing fails silently. The buffer keeps the last 200 entries.
 
 ==============================================================================
-9. DEVELOPMENT						*rex-development*
+10. DEVELOPMENT						*rex-development*
 
 :test/lint.sh
 	Markdown, Vim9-only purity (no Neovim, no Lua), and a Vim compile
@@ -270,5 +328,10 @@ nothing fails silently. The buffer keeps the last 200 entries.
 :test/integration/status.sh
 	The same, for program status: the states this Vim reports are read back
 	from the server with terminal.program_status.
+:test/integration/agent.sh
+	A real Vim sends into a real pane that writes what it receives to a file,
+	so the paste, the refs, the snippet and the submit are compared byte for
+	byte. It also fails on any error in Vim's message area and on a pane
+	waiting at "Press ENTER".
 
 vim:tw=78:ts=8:noet:ft=help:norl:

@@ -9,6 +9,7 @@ if exists('g:loaded_vim_rex')
   finish
 endif
 
+import autoload 'rex/agent.vim'
 import autoload 'rex/cap.vim'
 import autoload 'rex/cli.vim'
 import autoload 'rex/ctx.vim'
@@ -57,6 +58,11 @@ command! -nargs=1 -complete=custom,NavComplete -bar RexFocus nav.Focus(<q-args>)
 command! -nargs=1 -complete=custom,NavComplete -bar RexResize nav.Resize(<q-args>)
 command! -nargs=1 -complete=custom,NavComplete -bar RexSwap nav.Swap(<q-args>)
 command! -bar RexClose nav.Close()
+
+command! -nargs=? -complete=file -bar RexTarget agent.Target(<q-args>)
+command! -nargs=+ -bang -bar RexSend agent.Send(<q-args>, <bang>0)
+command! -range -bang -bar RexRef agent.Ref(<line1>, <line2>, <bang>0)
+command! -range -bang -bar RexSnippet agent.Snippet(<line1>, <line2>, <bang>0)
 command! -bar RexZoom nav.Zoom()
 command! -bar RexFocusLeft nav.Focus('left')
 command! -bar RexFocusDown nav.Focus('down')
@@ -73,6 +79,11 @@ for direction in ['left', 'down', 'up', 'right']
   execute printf('nnoremap <silent> <Plug>(rex-swap-%s) <ScriptCmd>nav.Swap("%s")<CR>', direction, direction)
 endfor
 nnoremap <silent> <Plug>(rex-close) <ScriptCmd>nav.Close()<CR>
+nnoremap <silent> <Plug>(rex-target) <ScriptCmd>agent.Target('')<CR>
+nnoremap <silent> <Plug>(rex-ref) <ScriptCmd>agent.Ref(line('.'), line('.'), false)<CR>
+nnoremap <silent> <Plug>(rex-snippet) <ScriptCmd>agent.Snippet(line('.'), line('.'), false)<CR>
+xnoremap <silent> <Plug>(rex-ref) <ScriptCmd>agent.Ref(line("'<"), line("'>"), false)<CR>
+xnoremap <silent> <Plug>(rex-snippet) <ScriptCmd>agent.Snippet(line("'<"), line("'>"), false)<CR>
 nnoremap <silent> <Plug>(rex-zoom) <ScriptCmd>nav.Zoom()<CR>
 
 # Opt-in: the keys vim-rex-navigator uses, so a migration is one setting.

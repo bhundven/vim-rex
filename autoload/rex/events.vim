@@ -220,8 +220,12 @@ def AfterRefresh(_view: dict<any>)
   Fire('RexLayoutChanged')
 enddef
 
+# Only fire when something is listening: an unhandled User event would land in
+# the message area on every single event.
 def Fire(name: string)
-  execute 'doautocmd <nomodeline> User ' .. name
+  if exists('#User#' .. name)
+    execute 'doautocmd <nomodeline> User ' .. name
+  endif
 enddef
 
 def Exited(code: number)

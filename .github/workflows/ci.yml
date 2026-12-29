@@ -65,3 +65,6 @@ jobs:
 
       - name: "Integration: events and statusline"
         run: test/integration/events.sh
+
+      - name: "Integration: agent bridge"
+        run: test/integration/agent.sh
