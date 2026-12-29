@@ -30,14 +30,25 @@ command -v vim >/dev/null 2>&1 || {
 }
 
 report=$(mktemp)
-trap 'rm -f "$report"' EXIT
+err=$(mktemp)
+trap 'rm -f "$report" "$err"' EXIT
 
-VIM_REX_TEST_REPORT=$report vim -u NONE -N -es -S test/run.vim </dev/null
+VIM_REX_TEST_REPORT=$report vim -u NONE -N -es -S test/run.vim </dev/null 2>"$err"
 status=$?
 
 if [[ -s $report ]]; then
   cat "$report"
-else
-  echo "run: no report was written; vim exited $status" >&2
+fi
+
+# Vim writes load and compile errors to stderr, and a script that fails to
+# compile never reaches the report: say so instead of exiting silently.
+if [[ -s $err ]] || [[ ! -s $report ]]; then
+  [[ -s $report ]] && echo
+  echo "run: vim exited $status" >&2
+  if [[ -s $err ]]; then
+    sed 's/^/  /' "$err" | tail -20 >&2
+  else
+    echo "  and wrote no report and no error; this should not happen" >&2
+  fi
 fi
 exit "$status"
