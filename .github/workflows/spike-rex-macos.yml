@@ -11,8 +11,9 @@ name: SPIKE rex on a macOS runner
 # The macOS job has been cancelled before it ran (no runner assigned, no
 # annotation) both on the private repo and after it became public, so the matrix
 # tries the current label and the newest one to tell "wrong label" from "no
-# macOS entitlement". macos-27 is the latest image; if that label does not exist
-# on this account it fails in seconds and macos-latest still runs.
+# macOS entitlement". Measured: macos-latest is the macos-26-arm64 image and it
+# runs; a macos-27 job was never assigned a runner, which leaves the whole run
+# "in progress" forever and makes even the finished jobs' logs unreadable.
 #
 # Delete this file (and the pull_request trigger) before anything is merged.
 on:
@@ -91,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-27]
+        os: [macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
