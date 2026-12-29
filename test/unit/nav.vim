@@ -164,9 +164,26 @@ enddef
 
 def FocusAtTheEdgeCallsRex()
   InRex(() => {
+    # The first edge focus has to learn the session id: one view call, then the
+    # focus call itself.
+    fake = {out: '{"session_id":"session:abc","windows":[]}', code: 0}
     nav.Focus('left')
-    t.Eq(['rex', 'focus', 'left'], Arguments(), 'the edge asks Rex to focus left')
-    t.Eq(1, len(calls), 'one call')
+    t.Eq(2, len(calls), 'a view call and the focus call')
+    t.Eq(['rex', 'focus', 'left', '-s', 'session:abc'], Arguments(1),
+      'the edge asks Rex to focus left in this session')
+    calls = []
+    nav.Focus('up')
+    t.Eq(1, len(calls), 'the session is cached after the first time')
+    t.Eq(['rex', 'focus', 'up', '-s', 'session:abc'], Arguments(0))
+  })
+enddef
+
+def FocusWithoutASessionSaysSo()
+  InRex(() => {
+    fake = {out: '{}', code: 0}
+    nav.Focus('right')
+    t.Eq(1, len(calls), 'only the failed view call')
+    t.Match('focus needs the session', log.Lines(1)[0])
   })
 enddef
 
@@ -174,8 +191,9 @@ def FocusWrapAddsTheFlag()
   var saved = get(g:, 'rex_focus_wrap', 0)
   g:rex_focus_wrap = 1
   InRex(() => {
+    ctx.SetSession('session:abc')
     nav.Focus('up')
-    t.Eq(['rex', 'focus', 'up', '--wrap'], Arguments())
+    t.Eq(['rex', 'focus', 'up', '--wrap', '-s', 'session:abc'], Arguments())
   })
   g:rex_focus_wrap = saved
 enddef
@@ -320,10 +338,11 @@ enddef
 
 def FailuresAreReportedOnce()
   InRex(() => {
+    ctx.SetSession('session:abc')
     fake = {out: '', code: 2}
     nav.Focus('right')
     t.Eq(1, log.Count(), 'a failed focus is logged once')
-    t.Match('rex focus right: exit 2', log.Lines(1)[0])
+    t.Match('rex focus right -s session:abc: exit 2', log.Lines(1)[0])
   })
 enddef
 
@@ -331,6 +350,7 @@ t.Test('nav: directions are normalised', DirectionsAreNormalised)
 t.Test('nav: the resize amount is sane', AmountIsSane)
 t.Test('nav: focus moves inside Vim first', FocusInsideVimDoesNotCallRex)
 t.Test('nav: focus at the edge asks Rex', FocusAtTheEdgeCallsRex)
+t.Test('nav: focus without a session says so', FocusWithoutASessionSaysSo)
 t.Test('nav: wrap is passed on', FocusWrapAddsTheFlag)
 t.Test('nav: a bad direction says so', FocusReportsABadDirection)
 t.Test('nav: resize moves the Vim split first', ResizeInsideVimDoesNotCallRex)

@@ -25,6 +25,9 @@ const steps: dict<number> = {left: -1, right: 1, up: -1, down: 1}
 const min_ratio: float = 0.05
 const max_ratio: float = 0.95
 
+# Arguments waiting for the session id; one keypress at a time.
+var pending: list<string> = []
+
 # Accepts "left", "h", "Left", " left " and returns "left" or "".
 export def Direction(name: string): string
   var direction = tolower(trim(name))
@@ -70,7 +73,32 @@ export def Focus(name: string)
   if Wrap()
     add(args, '--wrap')
   endif
-  cli.Run(args, (r: cli.Result) => Report(r, args))
+  # rex focus needs the session; $REX_BLOCK only names it. One view call
+  # resolves it for the rest of the session, so the usual cost is one call.
+  if empty(ctx.Session())
+    pending = args
+    ctx.Refresh(AfterRefresh)
+    return
+  endif
+  RunFocus(args)
+enddef
+
+def AfterRefresh(_view: dict<any>)
+  var args = pending
+  pending = []
+  if empty(args)
+    return
+  endif
+  if empty(ctx.Session())
+    Warn('focus needs the session; :RexDoctor explains why it is missing')
+    return
+  endif
+  RunFocus(args)
+enddef
+
+def RunFocus(args: list<string>)
+  var argv = copy(args) + ['-s', ctx.Session()]
+  cli.Run(argv, (r: cli.Result) => Report(r, argv))
 enddef
 
 # Resize: the Vim split in that direction, else the Rex split at the edge.

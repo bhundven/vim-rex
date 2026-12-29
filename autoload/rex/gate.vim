@@ -10,9 +10,22 @@ import autoload 'rex/log.vim'
 
 # Every name this plugin defines. Each milestone extends the lists, so a future
 # clash is reported before the name exists.
-const commands: list<string> = ['Rex', 'RexInfo', 'RexLog', 'RexDoctor']
+const commands: list<string> = [
+  'Rex', 'RexInfo', 'RexLog', 'RexDoctor',
+  'RexFocus', 'RexResize', 'RexSwap', 'RexClose', 'RexZoom',
+  'RexFocusLeft', 'RexFocusDown', 'RexFocusUp', 'RexFocusRight',
+  'RexResizeLeft', 'RexResizeDown', 'RexResizeUp', 'RexResizeRight',
+]
 const functions: list<string> = ['rex#statusline', 'rex#tick']
-const plugs: list<string> = ['<Plug>(rex-nav-left)']
+const plugs: list<string> = [
+  '<Plug>(rex-nav-left)', '<Plug>(rex-nav-down)',
+  '<Plug>(rex-nav-up)', '<Plug>(rex-nav-right)',
+  '<Plug>(rex-resize-left)', '<Plug>(rex-resize-down)',
+  '<Plug>(rex-resize-up)', '<Plug>(rex-resize-right)',
+  '<Plug>(rex-swap-left)', '<Plug>(rex-swap-down)',
+  '<Plug>(rex-swap-up)', '<Plug>(rex-swap-right)',
+  '<Plug>(rex-close)', '<Plug>(rex-zoom)',
+]
 const groups: list<string> = ['vim_rex']
 const guards: list<string> = ['loaded_rex']
 
