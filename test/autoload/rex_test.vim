@@ -38,7 +38,7 @@ export def Test(name: string, Case: func(): void)
   catch /^VIM_TEST_SKIP:/
     add(skips, printf('%s (%s)', Where(), substitute(v:exception, '^VIM_TEST_SKIP: ', '', '')))
   catch
-    add(failures, printf('%s\n      %s', Where(), v:exception))
+    add(failures, printf('%s\n      %s\n      at %s', Where(), v:exception, v:throwpoint))
   endtry
   case_name = ''
 enddef

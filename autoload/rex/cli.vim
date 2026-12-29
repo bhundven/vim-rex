@@ -138,9 +138,11 @@ def Missing(): Result
 enddef
 
 # The no-+job path: blocking, and without stderr. Only used when this Vim
-# cannot start a job at all.
+# cannot start a job at all. system() takes a list only from 9.1.0418, so the
+# argv is escaped into one command here; nothing in it comes from a user.
 def Blocking(argv: list<string>): Result
-  var out = systemlist(argv)
+  var command = join(mapnew(argv, (_, arg) => shellescape(arg)), ' ')
+  var out = systemlist(command)
   return Result.new(v:shell_error, join(out, "\n"), '')
 enddef
 

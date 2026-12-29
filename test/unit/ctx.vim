@@ -13,8 +13,16 @@ const clients_json = '{"clients":['
   .. '{"client_id":"client:app","info":{"kind":"app","name":"Rex",'
   .. '"label":"Forge","version":"1.0.1","platform":"macos"}}]}'
 
+var fake: dict<any> = {out: '', code: 0}
+
+# A named function, not a lambda: Vim 9.1 cannot call a closure through call().
+def FakeRunner(_argv: list<string>): cli.Result
+  return cli.Result.new(fake.code, fake.out, '')
+enddef
+
 def Fake(out: string, code: number = 0)
-  g:RexTestRunner = (argv: list<string>): cli.Result => cli.Result.new(code, out, '')
+  fake = {out: out, code: code}
+  g:RexTestRunner = FakeRunner
 enddef
 
 var views: list<dict<any>> = []

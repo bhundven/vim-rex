@@ -36,6 +36,13 @@ trap 'rm -f "$report" "$err"' EXIT
 VIM_REX_TEST_REPORT=$report vim -u NONE -N -es -S test/run.vim </dev/null 2>"$err"
 status=$?
 
+# A script that fails to compile never reaches the report and says nothing on
+# stderr; one verbose run is enough to name the file and line.
+if [[ ! -s $report ]]; then
+  VIM_REX_TEST_REPORT=$report vim -u NONE -N -es -V1 -S test/run.vim \
+    </dev/null >/dev/null 2>"$err"
+fi
+
 if [[ -s $report ]]; then
   cat "$report"
 fi

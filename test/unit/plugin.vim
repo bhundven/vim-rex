@@ -14,16 +14,17 @@ def Load(mode: string): dict<any>
   $VIM_REX_ROOT = root
   $VIM_REX_LOAD_MODE = mode
   $VIM_REX_LOAD_REPORT = report
-  var out = systemlist(['vim', '-u', 'NONE', '-N', '-es', '-S',
-    here .. '/../fixtures/load-plugin.vim'])
+  var command = join(mapnew(['vim', '-u', 'NONE', '-N', '-es', '-S',
+    here .. '/../fixtures/load-plugin.vim'], (_, arg) => shellescape(arg)), ' ')
+  var out = systemlist(command)
   var answers: dict<any> = {}
   if !filereadable(report)
     answers.error = join(out, "\n")
     return answers
   endif
   for line in readfile(report)
-    var key = matchstr(line, '^[a-z0-9]*')
-    answers[key] = substitute(line, '^[a-z0-9]*=', '', '')
+    var key = matchstr(line, '^[^=]*')
+    answers[key] = substitute(line, '^[^=]*=', '', '')
   endfor
   delete(report)
   return answers
@@ -37,8 +38,11 @@ def CleanLoadOutsideRex()
   t.Eq('2', get(got, 'log', ''), ':RexLog exists')
   t.Eq('0', get(got, 'conflicts', ''), 'no conflict variable')
   t.Eq('0', get(got, 'errors', ''), 'no errors: ' .. get(got, 'messages', ''))
-  t.Eq('1', get(got, 'hints', ''), 'exactly one hint')
-  t.Match('not inside a Rex pane', get(got, 'hint1', ''))
+  # Which hints fire depends on the Vim build (older ones lack getregion());
+  # what matters is that something is said, once per distinct message.
+  t.Match('^[1-9]', get(got, 'hints', ''), 'at least one hint: ' .. get(got, 'messages', ''))
+  t.Eq('0', get(got, 'hint_dupes', ''), 'no hint is repeated')
+  t.Match('rex CLI not found\|not inside a Rex pane', get(got, 'messages', ''))
 enddef
 
 def ConflictDefinesNothing()
@@ -55,7 +59,7 @@ def SecondLoadIsQuiet()
   var got = Load('twice')
   t.Eq('1', get(got, 'loaded', ''), 'still loaded')
   t.Eq('0', get(got, 'errors', ''), 'no errors: ' .. get(got, 'messages', ''))
-  t.Eq('1', get(got, 'hints', ''), 'loading twice does not repeat the hint')
+  t.Eq('0', get(got, 'hint_dupes', ''), 'loading twice does not repeat a hint')
   t.Eq('0', get(got, 'conflicts', ''), 'a second load does not conflict with itself')
 enddef
 

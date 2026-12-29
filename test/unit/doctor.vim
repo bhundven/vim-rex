@@ -12,8 +12,16 @@ t.Suite('doctor')
 const view_json = '{"session_id":"session:abc","active_window_id":"window:def","label":"scratch","windows":[]}'
 const clients_json = '{"clients":[{"client_id":"client:app","info":{"kind":"app","name":"Rex","label":"Forge","version":"1.0.1","platform":"macos"}}]}'
 
+var fake: dict<any> = {out: '', code: 0}
+
+# A named function, not a lambda: Vim 9.1 cannot call a closure through call().
+def FakeRunner(_argv: list<string>): cli.Result
+  return cli.Result.new(fake.code, fake.out, '')
+enddef
+
 def Fake(out: string)
-  g:RexTestRunner = (argv: list<string>): cli.Result => cli.Result.new(0, out, '')
+  fake = {out: out, code: 0}
+  g:RexTestRunner = FakeRunner
 enddef
 
 def NoFake()
@@ -88,7 +96,8 @@ def FailedSessionViewIsExplained()
   var saved = $REX_BLOCK
   $REX_BLOCK = 'block:abc'
   ctx.Reset()
-  g:RexTestRunner = (argv: list<string>): cli.Result => cli.Result.new(2, '', 'no such session')
+  fake = {out: '', code: 2}
+  g:RexTestRunner = FakeRunner
   var lines = doctor.Lines()
   t.Match('^session: unavailable', Find(lines, '^session:'), 'a failed view is explained')
   t.Match('RexLog', Find(lines, '^session:'), 'the report points at the log')

@@ -7,8 +7,16 @@ import autoload 'rex/log.vim'
 
 t.Suite('cli')
 
+var fake: dict<any> = {code: 0, out: '', err: ''}
+
+# A named function, not a lambda: Vim 9.1 cannot call a closure through call().
+def FakeRunner(_argv: list<string>): cli.Result
+  return cli.Result.new(fake.code, fake.out, fake.err)
+enddef
+
 def WithFake(code: number, out: string, err: string)
-  g:RexTestRunner = (argv: list<string>): cli.Result => cli.Result.new(code, out, err)
+  fake = {code: code, out: out, err: err}
+  g:RexTestRunner = FakeRunner
 enddef
 
 def NoFake()

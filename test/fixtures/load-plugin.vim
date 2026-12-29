@@ -24,6 +24,8 @@ endif
 let s:new = split(execute('messages'), "\n")[s:before :]
 
 let s:hints = filter(copy(s:new), 'v:val =~# "^vim-rex:"')
+" Degradations are announced once per session, so every hint must be distinct.
+let s:dupes = len(s:hints) - len(uniq(sort(copy(s:hints))))
 let s:errors = filter(copy(s:new), 'v:val =~# "^E\\d\\+:"')
 let s:report = [
       \ 'loaded=' . exists('g:loaded_vim_rex'),
@@ -32,6 +34,7 @@ let s:report = [
       \ 'log=' . exists(':RexLog'),
       \ 'conflicts=' . (exists('g:vim_rex_conflict') ? len(g:vim_rex_conflict) : 0),
       \ 'hints=' . len(s:hints),
+      \ 'hint_dupes=' . s:dupes,
       \ 'hint1=' . get(s:hints, 0, ''),
       \ 'errors=' . len(s:errors),
       \ 'messages=' . join(s:new, ' | '),
