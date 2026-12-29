@@ -3,8 +3,10 @@
   // Run with `markdownlint-cli2` (config is auto-discovered), or `test/lint.sh`.
   "globs": ["**/*.md"],
 
-  // Not documentation: build output, caches, and the vendored tooling.
-  "ignores": ["node_modules/**", ".git/**", "vendor/**"],
+  // Not documentation: build output, caches, the vendored tooling, and the
+  // changelog, whose layout release-please owns (it writes double blank lines
+  // between sections, which MD012 rejects).
+  "ignores": ["node_modules/**", ".git/**", "vendor/**", "CHANGELOG.md"],
 
   "config": {
     "default": true,

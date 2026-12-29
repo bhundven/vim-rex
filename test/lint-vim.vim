@@ -37,12 +37,29 @@ def Discover(dir: string): list<string>
   return found
 enddef
 
+# Scripts Vim has already sourced or imported. Sourcing one of these again
+# would redefine its exported items (E1041), so Fails() skips them.
+def Loaded(): dict<bool>
+  var loaded: dict<bool> = {}
+  for line in split(execute('scriptnames'), "\n")
+    var path = matchstr(line, '^\s*\d\+:\s*\zs.\+$')
+    if !empty(path)
+      loaded[fnamemodify(resolve(expand(path)), ':p')] = true
+    endif
+  endfor
+  return loaded
+enddef
+
 def Fails(targets: list<string>, dir: string): list<string>
   var failures: list<string> = []
+  var loaded = Loaded()
   for rel in targets
     var path = dir .. '/' .. rel
     if !filereadable(path)
       add(failures, rel .. ': missing')
+      continue
+    endif
+    if has_key(loaded, fnamemodify(resolve(path), ':p'))
       continue
     endif
     var before = len(split(execute('messages'), "\n"))
@@ -52,6 +69,7 @@ def Fails(targets: list<string>, dir: string): list<string>
       add(failures, rel .. ': ' .. v:exception)
       continue
     endtry
+    loaded = Loaded()
     # Errors that do not throw still land in the message history.
     var history = execute('messages')
     for line in split(history, "\n")[before :]
@@ -68,6 +86,12 @@ if len(files) == 0
   echomsg 'lint-vim: no Vim scripts to check in ' .. root
   qall!
 endif
+
+# Entry points first: plugin/*.vim imports the modules, which compiles them and
+# marks them loaded, so the loop below does not source those a second time.
+var entries = filter(copy(files), (_, f) => f !~# '^autoload/')
+var modules = filter(copy(files), (_, f) => f =~# '^autoload/')
+files = entries + modules
 
 var report = empty($VIM_REX_LINT_REPORT) ? '/dev/stderr' : $VIM_REX_LINT_REPORT
 var failures = Fails(files, root)
