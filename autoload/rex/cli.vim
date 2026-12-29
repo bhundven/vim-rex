@@ -79,13 +79,17 @@ export def Run(args: list<string>, Cb: func(Result))
     return
   endif
   var state: dict<any> = {out: [], err: []}
-  job_start(argv, {
-    mode: 'nl',
-    out_cb: (ch: channel, msg: string) => add(state.out, msg),
-    err_cb: (ch: channel, msg: string) => add(state.err, msg),
-    exit_cb: (job: job, code: number) => Cb(
-      Result.new(code, join(state.out, "\n"), join(state.err, "\n"))),
-  })
+  try
+    job_start(argv, {
+      mode: 'nl',
+      out_cb: (ch: channel, msg: string) => add(state.out, msg),
+      err_cb: (ch: channel, msg: string) => add(state.err, msg),
+      exit_cb: (job: job, code: number) => Cb(
+        Result.new(code, join(state.out, "\n"), join(state.err, "\n"))),
+    })
+  catch
+    Cb(Result.new(-1, '', printf('%s: %s', join(argv, ' '), v:exception)))
+  endtry
 enddef
 
 # Run rex and wait, for :RexDoctor and the no-+job fallback only.
@@ -103,11 +107,16 @@ export def RunSync(args: list<string>): Result
     return Blocking(argv)
   endif
   var state: dict<any> = {out: [], err: []}
-  var job = job_start(argv, {
-    mode: 'nl',
-    out_cb: (ch: channel, msg: string) => add(state.out, msg),
-    err_cb: (ch: channel, msg: string) => add(state.err, msg),
-  })
+  var job: job
+  try
+    job = job_start(argv, {
+      mode: 'nl',
+      out_cb: (ch: channel, msg: string) => add(state.out, msg),
+      err_cb: (ch: channel, msg: string) => add(state.err, msg),
+    })
+  catch
+    return Result.new(-1, '', printf('%s: %s', join(argv, ' '), v:exception))
+  endtry
   var waited = 0
   while job_status(job) ==# 'run' && waited < sync_budget
     sleep 5m
@@ -135,7 +144,8 @@ def Blocking(argv: list<string>): Result
   return Result.new(v:shell_error, join(out, "\n"), '')
 enddef
 
-# Report a failed call the one way this plugin reports failures.
-export def Fail(r: Result)
-  log.Fail(Argv([]), r.code, r.err)
+# Report a failed call the one way this plugin reports failures: the command
+# that was tried and the first line of what rex said.
+export def Fail(args: list<string>, r: Result)
+  log.Fail(Argv(args), r.code, r.err)
 enddef

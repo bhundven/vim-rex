@@ -78,9 +78,9 @@ enddef
 def FailIsLoggedOnce()
   log.Reset()
   WithFake(1, '', 'boom')
-  cli.Fail(cli.RunSync(['api', 'call']))
+  cli.Fail(['api', 'call'], cli.RunSync(['api', 'call']))
   t.Eq(1, log.Count(), 'the failure is in the log')
-  t.Match('boom$', log.Lines(1)[0])
+  t.Match('rex api call: boom$', log.Lines(1)[0], 'the command and the error are named')
   NoFake()
 enddef
 
