@@ -1,0 +1,126 @@
+name: SPIKE rex on a macOS runner
+
+# Throwaway. This workflow exists to answer three questions on a hosted macOS
+# runner, with a real Rex app attached, and then be deleted:
+#
+#   1. is there a window server and a logged-in GUI session to launch an app in?
+#   2. does the app install, launch and attach as a client without a human
+#      (onboarding, quarantine, Accessibility)?
+#   3. can a client action be invoked (Remote Control), so the Rex-side Lua half
+#      in rex/vim_rex.lua can finally be executed somewhere?
+#
+# Every step is continue-on-error: the point is the log, not the result. Read
+# the run, then delete this file (or the whole branch).
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: probe macos ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # 1. What kind of Mac is this, and is anything drawing?
+      - name: Probe the runner
+        continue-on-error: true
+        run: |
+          set -x
+          sw_vers
+          uname -m
+          sysctl -n hw.ncpu hw.memsize
+          id
+          echo "--- window server ---"
+          pgrep -x WindowServer || echo "no WindowServer process"
+          launchctl print "gui/$(id -u)" 2>&1 | head -20 || echo "no GUI domain"
+          system_profiler SPDisplaysDataType 2>&1 | head -20
+
+      # 2. The CLI installer: does --tarball work, and what does it drop?
+      - name: Install the rex CLI
+        continue-on-error: true
+        run: |
+          set -x
+          curl -fsSL https://pkgs.superlogical.com/rex/install.sh -o /tmp/install.sh &&
+            head -20 /tmp/install.sh
+          sh /tmp/install.sh --tarball 2>&1 | tail -20
+          command -v rex || ls -l /usr/local/bin/rex
+          rex version
+
+      # 3. A server, headless, no systemd/launchd involvement.
+      - name: Start a server
+        continue-on-error: true
+        run: |
+          set -x
+          rex server start 2>&1 | tail -20
+          for i in $(seq 1 30); do
+            rex api call session.list >/dev/null 2>&1 && break
+            sleep 1
+          done
+          rex server status 2>&1 | head -20
+          rex api call session.list 2>&1 | head -5
+
+      # 4. The app itself. The appcast URL comes from the CLI's own update
+      #    settings (client.update.status reported it on the dev box).
+      - name: Download and launch the app
+        continue-on-error: true
+        run: |
+          set -x
+          feed=https://blob.superlogical.com/public/rex-app/stable-arm64/appcast.xml
+          curl -fsSL "$feed" -o /tmp/appcast.xml && head -40 /tmp/appcast.xml
+          url=$(grep -oE 'url="[^"]+"' /tmp/appcast.xml | head -1 | cut -d'"' -f2)
+          echo "enclosure: $url"
+          curl -fsSL "$url" -o /tmp/rex.pkg
+          file /tmp/rex.pkg
+          case "$url" in
+            *.zip) ditto -x -k /tmp/rex.pkg /Applications/ ;;
+            *) sudo installer -pkg /tmp/rex.pkg -target / 2>&1 | tail -20 ;;
+          esac
+          ls -d /Applications/*ex* 2>/dev/null
+          sudo xattr -dr com.apple.quarantine /Applications/Rex.app 2>/dev/null || true
+          open -a Rex 2>&1 || open /Applications/Rex.app 2>&1
+          sleep 5
+          pgrep -fl 'Rex' | head -10
+
+      # 5. Does it attach? This is the whole question.
+      - name: Wait for the app to attach as a client
+        continue-on-error: true
+        run: |
+          for i in $(seq 1 45); do
+            out=$(rex client ls --json 2>&1)
+            echo "attempt $i: $out" | head -c 400; echo
+            printf '%s' "$out" | grep -q '"kind": "app"' && break
+            sleep 2
+          done
+          rex client ls --json 2>&1 | head -40
+
+      # 6. If it attached, what can we drive? Remote Control gates `do`.
+      - name: Try a client action and read the app's keymap
+        continue-on-error: true
+        run: |
+          id=$(rex client ls --json 2>/dev/null | python3 -c 'import json,sys; cs=json.load(sys.stdin).get("clients",[]); apps=[c["client_id"] for c in cs if c.get("info",{}).get("kind")=="app"]; print(apps[0] if apps else "")')
+          echo "app client: $id"
+          [ -n "$id" ] || exit 0
+          echo "--- merged keymap (read; proves config loaded app-side) ---"
+          rex -C "$id" api call client.keymap '{}' 2>&1 | head -c 800; echo
+          echo "--- a read-only action ---"
+          rex -C "$id" do client.update.status 2>&1 | head -c 400; echo
+          echo "--- a Remote Control action (the one that matters) ---"
+          rex -C "$id" do client.setting.interface.appearance.scheme value=dark 2>&1 | head -c 400; echo
+          echo "--- can the Rex-side Lua half be invoked? ---"
+          rex -C "$id" do vim_rex_focus direction=left 2>&1 | head -c 400; echo
+
+      - name: Stop the server
+        if: always()
+        continue-on-error: true
+        run: |
+          rex server logs 2>&1 | tail -40 || true
+          rex server stop 2>&1 | tail -5 || true
