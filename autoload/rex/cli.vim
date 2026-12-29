@@ -70,6 +70,10 @@ export def Run(args: list<string>, Cb: func(Result))
     Cb(faked)
     return
   endif
+  if empty(exepath(Bin()))
+    Cb(Missing())
+    return
+  endif
   if !cap.Get().jobs
     Cb(Blocking(argv))
     return
@@ -92,6 +96,9 @@ export def RunSync(args: list<string>): Result
     var faked: Result = call(Runner, [argv])
     return faked
   endif
+  if empty(exepath(Bin()))
+    return Missing()
+  endif
   if !cap.Get().jobs
     return Blocking(argv)
   endif
@@ -113,6 +120,12 @@ export def RunSync(args: list<string>): Result
   endif
   return Result.new(get(job_info(job), 'exitval', -1), join(state.out, "\n"),
     join(state.err, "\n"))
+enddef
+
+# An answer that costs nothing when the CLI is not installed: no process is
+# started, and the error string is the one hint the user needs.
+def Missing(): Result
+  return Result.new(127, '', printf('%s: command not found (set g:rex_bin)', Bin()))
 enddef
 
 # The no-+job path: blocking, and without stderr. Only used when this Vim
