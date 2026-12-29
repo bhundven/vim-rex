@@ -16,6 +16,7 @@ const commands: list<string> = [
   'RexFocusLeft', 'RexFocusDown', 'RexFocusUp', 'RexFocusRight',
   'RexResizeLeft', 'RexResizeDown', 'RexResizeUp', 'RexResizeRight',
   'RexTarget', 'RexSend', 'RexRef', 'RexSnippet',
+  'RexComment', 'RexComments', 'RexCommentsSend',
 ]
 const functions: list<string> = ['rex#statusline', 'rex#tick']
 const plugs: list<string> = [
@@ -27,6 +28,7 @@ const plugs: list<string> = [
   '<Plug>(rex-swap-up)', '<Plug>(rex-swap-right)',
   '<Plug>(rex-close)', '<Plug>(rex-zoom)',
   '<Plug>(rex-target)', '<Plug>(rex-ref)', '<Plug>(rex-snippet)',
+  '<Plug>(rex-comment)', '<Plug>(rex-comments)',
 ]
 const groups: list<string> = ['vim_rex']
 const guards: list<string> = ['loaded_rex']

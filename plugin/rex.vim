@@ -12,6 +12,7 @@ endif
 import autoload 'rex/agent.vim'
 import autoload 'rex/cap.vim'
 import autoload 'rex/cli.vim'
+import autoload 'rex/comments.vim'
 import autoload 'rex/ctx.vim'
 import autoload 'rex/doctor.vim'
 import autoload 'rex/events.vim'
@@ -63,6 +64,9 @@ command! -nargs=? -complete=file -bar RexTarget agent.Target(<q-args>)
 command! -nargs=+ -bang -bar RexSend agent.Send(<q-args>, <bang>0)
 command! -range -bang -bar RexRef agent.Ref(<line1>, <line2>, <bang>0)
 command! -range -bang -bar RexSnippet agent.Snippet(<line1>, <line2>, <bang>0)
+command! -range -nargs=? -bar RexComment comments.Add(<q-args>, <line1>, <line2>)
+command! -bar RexComments comments.Open()
+command! -bang -bar RexCommentsSend comments.Send(<bang>0)
 command! -bar RexZoom nav.Zoom()
 command! -bar RexFocusLeft nav.Focus('left')
 command! -bar RexFocusDown nav.Focus('down')
@@ -84,6 +88,9 @@ nnoremap <silent> <Plug>(rex-ref) <ScriptCmd>agent.Ref(line('.'), line('.'), fal
 nnoremap <silent> <Plug>(rex-snippet) <ScriptCmd>agent.Snippet(line('.'), line('.'), false)<CR>
 xnoremap <silent> <Plug>(rex-ref) <ScriptCmd>agent.Ref(line("'<"), line("'>"), false)<CR>
 xnoremap <silent> <Plug>(rex-snippet) <ScriptCmd>agent.Snippet(line("'<"), line("'>"), false)<CR>
+nnoremap <silent> <Plug>(rex-comment) <ScriptCmd>comments.Add('', line('.'), line('.'))<CR>
+xnoremap <silent> <Plug>(rex-comment) <ScriptCmd>comments.Add('', line("'<"), line("'>"))<CR>
+nnoremap <silent> <Plug>(rex-comments) <ScriptCmd>comments.Open()<CR>
 nnoremap <silent> <Plug>(rex-zoom) <ScriptCmd>nav.Zoom()<CR>
 
 # Opt-in: the keys vim-rex-navigator uses, so a migration is one setting.

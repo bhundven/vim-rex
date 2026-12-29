@@ -111,7 +111,8 @@ wait_for_file() {
   done
   echo "agent: [$what] wanted [$want], file holds [$got]" >&2
   if [[ -f $file ]]; then
-    echo "agent: raw bytes: $(od -c "$file" | head -4 | tr '\n' ' ')" >&2
+    echo "agent: raw bytes (head): $(od -c "$file" | head -3 | tr '\n' ' ')" >&2
+    echo "agent: raw bytes (tail): $(tail -c 160 "$file" | od -c | tr '\n' ' ')" >&2
   else
     echo "agent: $file does not exist" >&2
   fi
@@ -219,6 +220,36 @@ fi
 rm -f "$script"
 check_messages "after the multi-line paste"
 
+# 6. Comments: a list in a scratch buffer, sent as one message ------------
+vim_cmd ':RexComments'
+check_messages "opening the comments list with none"
+
+vim_cmd ':1,2RexComment this needs a test'
+vim_cmd ':4RexComment and a comment here'
+vim_cmd ':RexComments'
+expected="${expected}1. src/sample.vim:1-2${cmd_end}\`\`\`vim${cmd_end}one${cmd_end}two${cmd_end}\`\`\`${cmd_end}this needs a test${cmd_end}${cmd_end}2. src/sample.vim:4${cmd_end}\`\`\`vim${cmd_end}four${cmd_end}\`\`\`${cmd_end}and a comment here"
+vim_cmd ':RexCommentsSend!'
+expected="${expected}${cmd_end}"
+if wait_for_file "comments" "$expected"; then
+  passed "the comment list was sent as one message"
+else
+  failed "the comment list did not arrive"
+  dump_screen
+fi
+check_messages "after the comments"
+
+# 7. The list renders path:range and the snippet in a scratch buffer -------
+vim_cmd ':RexComments'
+vim_cmd ":call writefile(getbufline(rex#comments#Buffer(), 1, '\$'), '$workdir/list.txt')"
+if [[ -f $workdir/list.txt ]] && grep -q '^src/sample.vim:1-2$' "$workdir/list.txt" \
+  && grep -q '^    one$' "$workdir/list.txt" && grep -q '^note: ' "$workdir/list.txt"; then
+  passed "the list shows path:range, the snippet and the note"
+else
+  failed "the list does not render as documented"
+  [[ -f $workdir/list.txt ]] && sed 's/^/  | /' "$workdir/list.txt" >&2
+fi
+
+# 8. The pane never parks on "Press ENTER" ---------------------------------
 # 6. The pane never parks on "Press ENTER" ---------------------------------
 if screen | grep -q 'Press ENTER'; then
   failed "the pane is waiting on a Press ENTER prompt"
