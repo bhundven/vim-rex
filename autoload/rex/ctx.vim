@@ -108,7 +108,7 @@ enddef
 
 def ProbeClient()
   client_probed = true
-  var r = cli.RunSync(['client', 'ls', '--json'])
+  var r: cli.Result = cli.RunSync(['client', 'ls', '--json'])
   if !r.Ok()
     return
   endif
