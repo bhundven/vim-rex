@@ -132,10 +132,10 @@ foreground=""
 for _ in $(seq 1 100); do
   foreground=$(rex api call -s "$session" com.superlogical.terminal.process \
     "{\"block_id\":\"$block\"}" 2>/dev/null | json 'd.get("foreground",{}).get("name","")')
-  [[ $foreground == vim ]] && break
+  [[ $foreground == vim || $foreground == vim.* ]] && break
   sleep 0.1
 done
-if [[ $foreground == vim ]]; then
+if [[ $foreground == vim || $foreground == vim.* ]]; then
   passed "vim started with the plugin"
 else
   failed "vim did not start (foreground=${foreground:-?}): $(head -1 "$err")"

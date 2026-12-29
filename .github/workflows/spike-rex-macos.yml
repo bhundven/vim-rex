@@ -110,38 +110,46 @@ jobs:
       - name: Install the rex CLI
         continue-on-error: true
         run: |
-          curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh -s -- --tarball 2>&1 | tail -10
-          command -v rex || ls -l /usr/local/bin/rex
-          rex version || true
+          set -x
+          # Measured: this installer refuses macOS ("installs Rex on Linux and
+          # FreeBSD only"), so on a Mac the CLI has to come from the app bundle.
+          curl -fsSL https://pkgs.superlogical.com/rex/install.sh -o /tmp/install.sh || exit 0
+          sh /tmp/install.sh --tarball 2>&1 | tail -5
+          command -v rex || echo "no rex on PATH yet"
 
-      - name: Start a server
-        continue-on-error: true
-        run: |
-          rex server start 2>&1 | tail -10 || true
-          for i in $(seq 1 30); do
-            rex api call session.list >/dev/null 2>&1 && break
-            sleep 1
-          done
-          rex server status 2>&1 | head -10 || true
-
-      - name: Download and launch the app
+      - name: Download, mount and install the app
         continue-on-error: true
         run: |
           set -x
           feed=https://blob.superlogical.com/public/rex-app/stable-arm64/appcast.xml
-          curl -fsSL "$feed" -o /tmp/appcast.xml && head -40 /tmp/appcast.xml
+          curl -fsSL "$feed" -o /tmp/appcast.xml
           url=$(grep -oE 'url="[^"]+"' /tmp/appcast.xml | head -1 | cut -d'"' -f2)
           echo "enclosure: $url"
-          curl -fsSL "$url" -o /tmp/rex.pkg
-          file /tmp/rex.pkg
-          case "$url" in
-            *.zip) ditto -x -k /tmp/rex.pkg /Applications/ ;;
-            *) sudo installer -pkg /tmp/rex.pkg -target / 2>&1 | tail -20 ;;
-          esac
-          ls -d /Applications/*ex* 2>/dev/null
+          curl -fsSL "$url" -o /tmp/rex.dmg
+          file /tmp/rex.dmg
+          hdiutil attach -nobrowse -readonly /tmp/rex.dmg
+          ls -d /Volumes/*ex* 2>/dev/null
+          app=$(ls -d /Volumes/*ex*/Rex.app 2>/dev/null | head -1)
+          echo "app bundle: $app"
+          [ -n "$app" ] && sudo cp -R "$app" /Applications/
+          [ -n "$app" ] && hdiutil detach "${app%/Rex.app}" 2>/dev/null
           sudo xattr -dr com.apple.quarantine /Applications/Rex.app 2>/dev/null || true
+          echo "--- executables named rex* inside the bundle ---"
+          find /Applications/Rex.app -type f -perm -111 -name 'rex*' 2>/dev/null | head
+
+      - name: Find a usable rex CLI on macOS
+        continue-on-error: true
+        run: |
+          command -v rex && rex version && exit 0
+          cand=$(find /Applications/Rex.app -type f -name 'rex*' -perm -111 2>/dev/null | head -1)
+          echo "candidate: $cand"
+          [ -n "$cand" ] && "$cand" version
+
+      - name: Launch the app
+        continue-on-error: true
+        run: |
           open -a Rex 2>&1 || open /Applications/Rex.app 2>&1
-          sleep 5
+          sleep 8
           pgrep -fl 'Rex' | head -10
 
       - name: Wait for the app to attach as a client
