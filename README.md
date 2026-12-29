@@ -4,9 +4,10 @@ Vim 9 and [Rex](https://www.superlogical.com/rex) as one workspace: navigate
 between Vim windows and Rex panes, report what Vim is doing to Rex, and hand
 `path:line` context to a coding agent in a nearby pane.
 
-**Status: navigation and program status work; the agent bridge is next.** Vim
-moves through Rex panes and tells Rex what it is doing (`working`, `done`,
-`error`, `blocked`) over OSC 7501; see [doc/rex.txt](doc/rex.txt).
+**Status: navigation, program status and the agent bridge work.** Vim moves
+through Rex panes, tells Rex what it is doing (`working`, `done`, `error`,
+`blocked`) over OSC 7501, and hands `path:line`, fenced snippets and text to the
+coding agent in a nearby pane; see [doc/rex.txt](doc/rex.txt).
 
 ## Requirements
 
@@ -49,6 +50,10 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 | `:RexClose` | Close the Vim window, else the Rex pane |
 | `:RexZoom` | Zoom the Rex pane to fill its window, or back |
 | `:RexStatus [{state} [message]]` | Report a state to Rex by hand, or show what Vim last reported |
+| `:RexTarget [pane\|label\|clear]` | Pin (or clear) the agent pane that receives context; no argument lists the candidates |
+| `:RexSend[!] {text}` | Paste text into the agent pane; `!` submits it with Enter |
+| `:RexRef[!]` | Send `path:line` or `path:first-last` for the cursor or the range; `!` submits |
+| `:RexSnippet[!]` | Send the range as a fenced code block with its path and filetype |
 
 ## Settings
 
@@ -62,6 +67,7 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 | `g:rex_default_maps` | `0` | Bind the `<M-T-Arrow>` keys `vim-rex-navigator` users know |
 | `g:rex_status_report` | `1` | Report Vim's state to Rex with OSC 7501 |
 | `g:rex_status_interval` | `500` | Milliseconds before the same state may be reported again |
+| `g:rex_agents` | `pi`, `opencode`, `claude`, `codex`, `gemini`, … | Which foreground programs count as an agent |
 | `g:rex_status_report` | `1` | Report Vim's state to Rex with OSC 7501 (from 0.2) |
 | `g:vim_rex_conflict_policy` | `'abort'` | `abort`, `warn` or `ignore` on a name clash with another plugin |
 
@@ -90,6 +96,24 @@ set statusline=%{rex#statusline()}
 
 It is empty unless something is actually working, waiting or failing, and it
 leaves your own pane out — Rex already shows what Vim is doing.
+
+## Talking to an agent
+
+`:RexSend`, `:RexRef` and `:RexSnippet` go to one pane: the one you pinned with
+`:RexTarget` (a block id, a label like `pi`, or `clear`), the one you used last,
+or the only agent pane open. With several agents open, `:RexTarget` without an
+argument lists them and `:RexTarget {label}` picks one.
+
+Discovery is measured rather than guessed: Rex reports the foreground process,
+so `pi` shows up as `node` with `argv0` `pi`, and `opencode` as `opencode.exe`;
+the program status `app` (OSC 7501) is the second opinion. Anything in
+`g:rex_agents` counts.
+
+Sending is a paste through the server, so the text arrives byte for byte — tabs,
+newlines and all. `!` submits by sending Enter as its own key event, which means
+a multi-line message is never split into several submissions. When the target
+program has bracketed paste off, a multi-line paste may still be cut short by
+the program; the plugin says so once instead of guessing.
 
 ## Keys
 
@@ -159,6 +183,7 @@ test/integration/run.sh             # scratch Rex session; skips without a serve
 test/integration/nav.sh             # a real Vim in a real Rex pane; same skip
 test/integration/status.sh          # OSC 7501 from a pane Vim, read back from the server
 test/integration/events.sh          # another pane's status, read from rex#statusline()
+test/integration/agent.sh           # real sends into a real pane, read back byte for byte
 ```
 
 CI runs all three. The integration suite creates and destroys its own session and
