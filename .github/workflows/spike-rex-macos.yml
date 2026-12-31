@@ -166,6 +166,24 @@ jobs:
           rex version
           ls -l "$HOME/Library/Application Support/rex/server.sock" 2>/dev/null || true
 
+      - name: Load the Rex-side Lua half in the app's config
+        continue-on-error: true
+        run: |
+          set -x
+          mkdir -p "$HOME/.config/rex"
+          cat > "$HOME/.config/rex/init.lua" <<'LUA'
+          package.path = os.getenv("GITHUB_WORKSPACE") .. "/rex/?.lua;" .. package.path
+          local ok, err = pcall(function() require("vim_rex").setup() end)
+          if not ok then print("vim_rex setup failed: " .. tostring(err)) end
+          LUA
+          cat "$HOME/.config/rex/init.lua"
+          # The app reads its config at startup, so restart it.
+          pkill -f '/Applications/Rex.app/Contents/MacOS/Rex' || true
+          sleep 3
+          open /Applications/Rex.app || true
+          sleep 12
+          pgrep -fl 'Rex' | head -5
+
       - name: Wait for the app to attach as a client
         continue-on-error: true
         run: |
@@ -184,7 +202,12 @@ jobs:
           echo "app client: $id"
           [ -n "$id" ] || exit 0
           echo "--- merged keymap ---"
-          rex -C "$id" api call client.keymap '{}' 2>&1 | head -c 800; echo
+          rex -C "$id" api call client.keymap '{}' 2>&1 | head -c 300; echo
+          echo "--- config bindings: does the Lua half register? ---"
+          rex keymap 2>&1 | head -15
+          rex actions 2>&1 | grep -i 'vim_rex' | head -10 || echo "no vim_rex actions"
+          echo "--- app preferences: where Remote Control lives ---"
+          defaults read com.superlogical.rex 2>&1 | head -40
           echo "--- read-only action ---"
           rex -C "$id" do client.update.status 2>&1 | head -c 400; echo
           echo "--- Remote Control action ---"
