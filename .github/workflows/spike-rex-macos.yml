@@ -226,42 +226,51 @@ jobs:
           done
           rex client ls --json 2>&1 | head -40
 
-      - name: Try a client action and read the app's keymap
+      - name: Keystrokes through the app dispatcher
         continue-on-error: true
         run: |
+          set -x
           id=$(rex client ls --json 2>/dev/null | python3 -c 'import json,sys; cs=json.load(sys.stdin).get("clients",[]); apps=[c["client_id"] for c in cs if c.get("info",{}).get("kind")=="app"]; print(apps[0] if apps else "")')
           echo "app client: $id"
           [ -n "$id" ] || exit 0
-          echo "--- merged keymap ---"
-          rex -C "$id" api call client.keymap '{}' 2>&1 | head -c 300; echo
-          echo "--- config bindings: does the Lua half register? ---"
-          rex keymap 2>&1 | head -15
-          rex actions 2>&1 | grep -i 'vim_rex' | head -10 || echo "no vim_rex actions"
-          echo "--- app preferences: where Remote Control lives ---"
-          defaults read com.superlogical.rex 2>&1 | head -40
-          echo "--- read-only action ---"
-          rex -C "$id" do client.update.status 2>&1 | head -c 400; echo
-          echo "--- Remote Control action ---"
-          rex -C "$id" do client.setting.interface.appearance.scheme value=dark 2>&1 | head -c 400; echo
-          echo "--- the Rex-side Lua half as an action ---"
-          rex -C "$id" do vim_rex_focus direction=left 2>&1 | head -c 400; echo
 
-          echo "--- is the Lua half registered in the config? ---"
-          rex actions 2>&1 | grep -i 'vim_rex' | head -10 || echo "no vim_rex actions in the config"
+          # Two shell panes: a focus action needs somewhere to go, and the
+          # focused block must not be Vim, or the Lua half deliberately falls
+          # through (that is the whole design).
+          created=$(rex new "keymatrix-$$" --json)
+          S=$(printf '%s' "$created" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session_id"])')
+          B1=$(printf '%s' "$created" | python3 -c 'import json,sys; print(json.load(sys.stdin)["initial_windows"][0]["block_ids"][0])')
+          B2=$(rex split -s "$S" -b "$B1" --split=right --ratio=50 --json -- sh 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["block_ids"][0])')
+          rex focus -s "$S" -b "$B1" >/dev/null 2>&1
+          sleep 1
+          focused() { rex api call -s "$S" session.view 2>/dev/null | python3 -c 'import json,sys; v=json.load(sys.stdin); w=[x for x in v["windows"] if x["window_id"]==v["active_window_id"]][0]; print(w.get("focused_block_id",""))'; }
+          key() { # name mods text cp
+            rex -C "$id" api call client.key "{\"session_id\":\"$S\",\"key\":{\"key\":\"$1\",\"mods\":\"$2\",\"consumed_mods\":\"\",\"text\":\"$3\",\"unshifted_codepoint\":$4,\"composing\":false,\"action\":\"press\"}}" 2>&1 | head -c 120; echo
+          }
 
-          echo "--- keystrokes through the app dispatcher (handled=true means a binding claimed it) ---"
-          # whoami has no session_id outside a pane; the attached app knows one.
-          session=$(rex client ls --json 2>/dev/null | python3 -c 'import json,sys; cs=json.load(sys.stdin).get("clients",[]); apps=[c for c in cs if c.get("info",{}).get("kind")=="app"]; print((apps[0].get("session_ids") or [""])[0] if apps else "")')
-          echo "session for the keystroke test: $session"
-          # cmd+w is one of rex/vim_rex.lua's own bindings, so it should be
-          # claimed (handled=true); key_h is not bound, so it should fall
-          # through to the terminal (handled=false).
-          for spec in 'key_w:cmd' 'key_h:'; do
-            key=${spec%%:*}; mods=${spec#*:}
-            printf '  %-8s ' "$key"
-            rex -C "$id" api call client.key "{\"session_id\":\"$session\",\"key\":{\"key\":\"$key\",\"mods\":\"\",\"consumed_mods\":\"\",\"text\":\"\",\"unshifted_codepoint\":0,\"composing\":false,\"action\":\"press\"}}" 2>&1 | head -c 200
-            echo
-          done
+          echo "=== 1. a bound key over a shell pane: handled=true and focus moves ==="
+          before=$(focused); echo "  focused before: $before"
+          printf '  alt+cmd+right: '; key key_right "alt+cmd" "" 39
+          sleep 1
+          after=$(focused); echo "  focused after:  $after"
+          if [ "$before" != "$after" ]; then echo "  RESULT: focus moved"; else echo "  RESULT: focus did NOT move"; fi
+
+          echo "=== 2. an unbound key: handled=false, it reaches the block ==="
+          printf '  key_h:         '; key key_h "" "h" 104
+
+          echo "=== 3. a bound key over a Vim pane: the Lua half falls through ==="
+          B3=$(rex split -s "$S" -b "$B2" --split=down --ratio=40 --json -- sh 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["block_ids"][0])')
+          rex send -s "$S" -b "$B3" "vim -u NONE -N" >/dev/null 2>&1
+          rex send-key -s "$S" -b "$B3" enter >/dev/null 2>&1
+          sleep 4
+          rex focus -s "$S" -b "$B3" >/dev/null 2>&1
+          sleep 1
+          before=$(focused); echo "  focused: $before (a Vim pane)"
+          printf '  alt+cmd+right: '; key key_right "alt+cmd" "" 39
+          sleep 1
+          after=$(focused); echo "  focused after:  $after"
+          if [ "$before" = "$after" ]; then echo "  RESULT: did not move (fell through to Vim)"; else echo "  RESULT: moved anyway"; fi
+          rex kill "$S" >/dev/null 2>&1
 
       - name: Stop the server
         if: always()
