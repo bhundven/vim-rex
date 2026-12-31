@@ -198,6 +198,22 @@ else
   failed "RexZoom left the pane zoomed ($(layout))"
 fi
 
+# 7. RexBack returns to the pane that had focus before ----------------------
+# Give the shell focus, so the most recent focus change points back at Vim.
+rex api call -s "$session" session.focus_block "{\"block_id\":\"$right\"}" >/dev/null 2>&1
+if wait_for "shell focused" 'v["focused"] == "'"$right"'"' 5; then
+  # The command reaches the Vim pane whether or not it has focus; the assertion
+  # is about where Rex focus ends up, not about the send.
+  vim_cmd ':RexBack'
+  if wait_for "back to vim" 'v["focused"] == "'"$block"'"' 5; then
+    passed "RexBack moved focus back to the Vim pane"
+  else
+    failed "RexBack did not move focus back ($(layout))"
+  fi
+else
+  failed "could not give the shell pane focus for RexBack"
+fi
+
 check_screen "after the navigation" "$session" "$block"
 
 echo

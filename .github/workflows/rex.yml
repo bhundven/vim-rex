@@ -1,13 +1,18 @@
 name: Rex integration
 
 # The only workflow that runs the plugin against a real Rex server. Everything
-# in ci.yml is Vim-side; see prompt.md ("CI coverage and dependencies").
+# in ci.yml is Vim-side.
 #
-# UNPROVEN: the development box has no network access to the installer, so the
-# install step has never been executed. Run this by hand once (Actions ▸ Rex
-# integration ▸ Run workflow), and only add push/pull_request triggers after it
-# has been green at least once. Until then ci.yml stays the gate.
+# Dispatched by hand on main twice and green both times: every suite passes
+# against a server the runner starts itself, including the Rex-side Lua half.
+# It now runs on every push to main and on every pull request, so a Rex-side
+# regression fails before the merge instead of after it. Keep
+# VIM_REX_REQUIRE_REX=1: without it a missing server turns the suites into
+# silent skips.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:

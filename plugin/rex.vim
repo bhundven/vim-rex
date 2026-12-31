@@ -60,6 +60,7 @@ command! -nargs=1 -complete=custom,NavComplete -bar RexFocus nav.Focus(<q-args>)
 command! -nargs=1 -complete=custom,NavComplete -bar RexResize nav.Resize(<q-args>)
 command! -nargs=1 -complete=custom,NavComplete -bar RexSwap nav.Swap(<q-args>)
 command! -bar RexClose nav.Close()
+command! -bar RexBack nav.Back()
 command! -nargs=* -bang -bar RexSplit pane.Split(<q-args>, <bang>0)
 command! -nargs=+ -bar RexRun pane.Run(<q-args>)
 command! -bar RexTerm pane.Term()
@@ -90,6 +91,7 @@ for direction in ['left', 'down', 'up', 'right']
   execute printf('nnoremap <silent> <Plug>(rex-swap-%s) <ScriptCmd>nav.Swap("%s")<CR>', direction, direction)
 endfor
 nnoremap <silent> <Plug>(rex-close) <ScriptCmd>nav.Close()<CR>
+nnoremap <silent> <Plug>(rex-back) <ScriptCmd>nav.Back()<CR>
 nnoremap <silent> <Plug>(rex-target) <ScriptCmd>agent.Target('')<CR>
 nnoremap <silent> <Plug>(rex-ref) <ScriptCmd>agent.Ref(line('.'), line('.'), false)<CR>
 nnoremap <silent> <Plug>(rex-snippet) <ScriptCmd>agent.Snippet(line('.'), line('.'), false)<CR>
