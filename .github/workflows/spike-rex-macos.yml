@@ -250,7 +250,7 @@ jobs:
 
           echo "=== 1. a bound key over a shell pane: handled=true and focus moves ==="
           before=$(focused); echo "  focused before: $before"
-          printf '  alt+cmd+right: '; key key_right "alt+cmd" "" 39
+          printf '  alt+cmd+right: '; key arrow_right "alt+cmd" "" 39
           sleep 1
           after=$(focused); echo "  focused after:  $after"
           if [ "$before" != "$after" ]; then echo "  RESULT: focus moved"; else echo "  RESULT: focus did NOT move"; fi
@@ -266,7 +266,7 @@ jobs:
           rex block focus -s "$S" "$B3" >/dev/null 2>&1
           sleep 1
           before=$(focused); echo "  focused: $before (a Vim pane)"
-          printf '  alt+cmd+right: '; key key_right "alt+cmd" "" 39
+          printf '  alt+cmd+right: '; key arrow_right "alt+cmd" "" 39
           sleep 1
           after=$(focused); echo "  focused after:  $after"
           if [ "$before" = "$after" ]; then echo "  RESULT: did not move (fell through to Vim)"; else echo "  RESULT: moved anyway"; fi
