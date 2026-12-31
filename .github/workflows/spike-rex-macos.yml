@@ -71,7 +71,7 @@ jobs:
         run: |
           set -uo pipefail
           status=0
-          for suite in api-contract screenlib nav status; do
+          for suite in api-contract rex-half-load screenlib nav status; do
             echo "::group::$suite"
             test/integration/$suite.sh || status=1
             echo "::endgroup::"

@@ -211,6 +211,7 @@ test/run.sh                         # unit tests, no Rex needed
 test/integration/run.sh             # scratch Rex session; skips without a server
 test/integration/api-contract.sh    # the Rex API surface we depend on, by name
 test/integration/screenlib.sh       # the screen helpers, incl. that they fail when they should
+test/integration/rex-half-load.sh   # loads rex/vim_rex.lua in a scratch server it starts
 test/integration/nav.sh             # a real Vim in a real Rex pane; same skip
 test/integration/status.sh          # OSC 7501 from a pane Vim, read back from the server
 test/integration/events.sh          # another pane's status, read from rex#statusline()

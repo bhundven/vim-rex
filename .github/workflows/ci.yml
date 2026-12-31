@@ -93,6 +93,11 @@ jobs:
       - name: "Integration: screen helpers"
         run: test/integration/screenlib.sh
 
+      # Loads rex/vim_rex.lua in a scratch server it starts itself: the only
+      # suite that executes the Rex-side half. Skips when rex is absent.
+      - name: "Integration: the Rex-side Lua half"
+        run: test/integration/rex-half-load.sh
+
       - name: "Integration: navigation"
         run: test/integration/nav.sh
 

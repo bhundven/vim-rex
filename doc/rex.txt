@@ -397,6 +397,11 @@ nothing fails silently. The buffer keeps the last 200 entries.
 	The screen helpers in test/lib/screen.sh, tested against a pane that is
 	dirtied on purpose: they must report a drawn error and a "Press ENTER"
 	prompt, or every assertion built on them is decoration.
+:test/integration/rex-half-load.sh
+	The only suite that executes rex/vim_rex.lua: it starts a server of its
+	own on a unix socket with a generated config, then asserts that the four
+	vim_rex_* actions and the bindings were registered. `rex config check`
+	only validates syntax; this proves the file loads.
 :test/integration/agent.sh
 	A real Vim sends into a real pane that writes what it receives to a file,
 	so the paste, the refs, the snippet and the submit are compared byte for
