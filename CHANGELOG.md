@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/bhundven/vim-rex/compare/v0.2.0...v0.2.1) (2026-12-31)
+
+
+### Tests
+
+* real Rex coverage, Vim 9.1 fixes, and a macOS app job ([#14](https://github.com/bhundven/vim-rex/issues/14)) ([b67a96d](https://github.com/bhundven/vim-rex/commit/b67a96da04bd1ea4f85126276a7108417059124476891f447f1a6edf1cf051be))
+
 ## [0.2.0](https://github.com/bhundven/vim-rex/compare/v0.1.0...v0.2.0) (2026-12-29)
 
 
