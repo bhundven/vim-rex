@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/bhundven/vim-rex/compare/v0.2.1...v0.3.0) (2026-12-31)
+
+
+### Features
+
+* :RexBack, the doctor's client keymap, and the Rex suite on every PR ([#16](https://github.com/bhundven/vim-rex/issues/16)) ([731111f](https://github.com/bhundven/vim-rex/commit/731111fd18cef5cc2b600379fb5befe46d402ac2c17995a1519bed5d3e6249b2))
+
 ## [0.2.1](https://github.com/bhundven/vim-rex/compare/v0.2.0...v0.2.1) (2026-12-31)
 
 

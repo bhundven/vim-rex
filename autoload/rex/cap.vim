@@ -9,7 +9,7 @@ vim9script
 # exepath(), which walks $PATH only.
 
 # Kept in step with the release by release-please; see release-please-config.json.
-export const version = '0.2.1' # x-release-please-version
+export const version = '0.3.0' # x-release-please-version
 
 var cached: dict<any> = {}
 var probed: bool = false
