@@ -241,7 +241,7 @@ jobs:
           S=$(printf '%s' "$created" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session_id"])')
           B1=$(printf '%s' "$created" | python3 -c 'import json,sys; print(json.load(sys.stdin)["initial_windows"][0]["block_ids"][0])')
           B2=$(rex split -s "$S" -b "$B1" --split=right --ratio=50 --json -- sh 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["block_ids"][0])')
-          rex focus -s "$S" -b "$B1" >/dev/null 2>&1
+          rex block focus -s "$S" "$B1" >/dev/null 2>&1
           sleep 1
           focused() { rex api call -s "$S" session.view 2>/dev/null | python3 -c 'import json,sys; v=json.load(sys.stdin); w=[x for x in v["windows"] if x["window_id"]==v["active_window_id"]][0]; print(w.get("focused_block_id",""))'; }
           key() { # name mods text cp
@@ -263,7 +263,7 @@ jobs:
           rex send -s "$S" -b "$B3" "vim -u NONE -N" >/dev/null 2>&1
           rex send-key -s "$S" -b "$B3" enter >/dev/null 2>&1
           sleep 4
-          rex focus -s "$S" -b "$B3" >/dev/null 2>&1
+          rex block focus -s "$S" "$B3" >/dev/null 2>&1
           sleep 1
           before=$(focused); echo "  focused: $before (a Vim pane)"
           printf '  alt+cmd+right: '; key key_right "alt+cmd" "" 39
