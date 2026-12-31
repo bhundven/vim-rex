@@ -6,8 +6,32 @@ const capacity: number = 200
 var entries: list<dict<any>> = []
 var announced: dict<bool> = {}
 
+# Set g:rex_log_file to a path to also write every entry there. The ring buffer
+# dies with Vim, and a pane parked at a hit-enter prompt makes :messages
+# unreachable, so a file is the only way to debug a pane from outside — which is
+# what the integration harnesses and a remote machine both need.
+var file_failed = false
+
+def ToFile(level: string, message: string)
+  if file_failed
+    return
+  endif
+  var path = get(g:, 'rex_log_file', '')
+  if empty(path)
+    return
+  endif
+  try
+    writefile([printf('%s %-5s %s', strftime('%Y-%m-%dT%H:%M:%S'), level, message)],
+      path, 'a')
+  catch
+    # A bad path must not turn every log call into an error; say so once.
+    file_failed = true
+  endtry
+enddef
+
 export def Add(level: string, message: string)
   add(entries, {level: level, message: message, time: strftime('%H:%M:%S')})
+  ToFile(level, message)
   if len(entries) > capacity
     remove(entries, 0)
   endif
@@ -80,6 +104,7 @@ enddef
 export def Reset()
   entries = []
   announced = {}
+  file_failed = false
 enddef
 
 def Slice(count: number): list<dict<any>>

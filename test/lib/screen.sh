@@ -127,6 +127,36 @@ check_screen() {
   passed "$what: the pane draws no error and no prompt"
 }
 
+# The whole pane, unwrapped, saved to a file: what a human sees, including the
+# error context that a hit-enter prompt hides from the keyboard and that a
+# cancelled `redir` never records. This is the evidence channel for a failure;
+# the screen itself is only for assertions about drawing.
+#
+# `unwrap` joins the lines the terminal wrapped at pane width, so a long
+# "Error detected while processing ..." line can be grepped whole.
+screen_evidence() { # SESSION BLOCK TAG -> prints the file it wrote
+  local session=$1 block=$2 tag=${3:-pane}
+  local dir=${VIMRUN_DIR:-/tmp/vim-rex-artifacts}
+  mkdir -p "$dir" 2>/dev/null
+  local out="$dir/$tag.screen.txt"
+  rex api call -s "$session" com.superlogical.terminal.format \
+    "{\"block_id\":\"$block\",\"unwrap\":true,\"trim\":true}" 2>/dev/null |
+    python3 -c 'import json,sys
+try:
+    content = json.load(sys.stdin).get("content", "")
+except Exception:
+    content = ""
+sys.stdout.write(content if content.endswith("\n") else content + "\n")' >"$out"
+  printf '%s\n' "$out"
+}
+
+# The last LINES of that evidence, for a failure dump.
+screen_tail_evidence() { # SESSION BLOCK TAG [LINES]
+  local file
+  file=$(screen_evidence "${1:-}" "${2:-}" "${3:-pane}") || return 1
+  [[ -s $file ]] && tail -n "${4:-30}" "$file" | sed 's/^/  | /'
+}
+
 # Colours and attributes: the one path that still emits escape sequences.
 screen_vt() {
   rex capture -s "$1" -b "$2" --format=vt 2>/dev/null

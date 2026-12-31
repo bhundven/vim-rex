@@ -288,7 +288,7 @@ def ProcessArrived(r: cli.Result, block: string)
   var candidate = get(discovery.found, block, {})
   if r.Ok() && !empty(candidate)
     var answer = ctx.Decode(r.out)
-    var foreground: dict<any> = get(answer, 'foreground', {})
+    var foreground = ctx.Dict(get(answer, 'foreground', {}))
     candidate.label = Label(foreground)
   endif
   Settle()

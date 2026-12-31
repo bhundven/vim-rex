@@ -51,7 +51,7 @@ var result: bool = true
 # One probe, one answer: plugin/rex.vim calls Allowed() exactly once.
 export def Allowed(): bool
   probed = Probe()
-  var hard = filter(copy(probed), (_, c) => c.hard)
+  var hard = Filled(filter(copy(probed), (_, c) => c.hard))
   var soft = filter(copy(probed), (_, c) => !c.hard)
   for clash in soft
     log.Once('info', printf('another Rex plugin is installed (%s): our keys and commands may overlap', clash.name))
@@ -84,7 +84,7 @@ enddef
 
 # The clashes found by the last Allowed(), with sources. :RexDoctor prints them.
 export def Clashes(): list<dict<any>>
-  return copy(probed)
+  return Filled(copy(probed))
 enddef
 
 export def Policy(): string
@@ -105,24 +105,26 @@ export def Probe(): list<dict<any>>
   endfor
   for name in commands
     if exists(':' .. name) == 2
-      add(found, {kind: 'command', name: ':' .. name, source: Source('command ' .. name), hard: true})
+      add(found, {kind: 'command', name: ':' .. name, source: '', what: 'command ' .. name, hard: true})
     endif
   endfor
   for name in functions
     if exists('*' .. name) == 1
-      add(found, {kind: 'function', name: name .. '()', source: Source('function ' .. name), hard: true})
+      # No :verbose function here: it prints the whole body, and a verbose
+      # listing walks back into the defining file (see AugroupSource).
+      add(found, {kind: 'function', name: name .. '()', source: '', what: 'function ' .. name, hard: true})
     endif
   endfor
   for name in plugs
     for mode in ['n', 'x']
       if !empty(maparg(name, mode))
-        add(found, {kind: 'map', name: name .. ' (' .. mode .. ')', source: Source(mode .. 'map ' .. name), hard: true})
+        add(found, {kind: 'map', name: name .. ' (' .. mode .. ')', source: '', what: mode .. 'map ' .. name, hard: true})
       endif
     endfor
   endfor
   for group in groups
     if exists('#' .. group)
-      add(found, {kind: 'augroup', name: group, source: Source('autocmd ' .. group), hard: true})
+      add(found, {kind: 'augroup', name: group, source: '', what: 'autocmd ' .. group, hard: true})
     endif
   endfor
   for [marker, plugin] in items(overlaps)
@@ -133,7 +135,23 @@ export def Probe(): list<dict<any>>
   return found
 enddef
 
-# "Last set from ..." for a command, function or mapping we did not define.
+# Provenance is deliberately lazy: `:verbose` runs only when a conflict is
+# reported or :RexDoctor asks, never during a clean load. While redirection is
+# active — a startup script, `--cmd 'redir! > file'` — a verbose listing makes
+# Vim re-read the defining source lines, and any line ending in a backslash
+# (vim-sensible's DiffOrig, gitgutter, a user's vimrc) raises a storm of E10 for
+# the user to dismiss. Measured on Vim 9.2.1611: with redir active the storm
+# appears, without it nothing does.
+def Filled(list: list<dict<any>>): list<dict<any>>
+  for entry in list
+    if entry.source == '' && has_key(entry, 'what')
+      entry.source = Source(entry.what)
+    endif
+  endfor
+  return list
+enddef
+
+# "Last set from ..." for something we did not define. Never called at load.
 def Source(what: string): string
   var lines: list<string> = []
   try

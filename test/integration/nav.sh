@@ -47,6 +47,7 @@ rex api call session.list >/dev/null 2>&1 || {
 
 # shellcheck source=../lib/screen.sh
 source "$root/test/lib/screen.sh"
+source "$root/test/lib/vimrun.sh"
 
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
@@ -55,6 +56,13 @@ session=""
 block=""
 err=$(mktemp)
 cleanup() {
+  # On failure, the artifacts are the evidence; the screen is not.
+  if ((status != 0)); then
+    # What a human would see, from Rex rather than from Vim: the pane text
+    # survives a hit-enter prompt and cannot be cancelled by a config.
+    screen_tail_evidence "$session" "$block" nav 40 >&2
+    vimrun_dump nav 20 >&2
+  fi
   rm -f "$err"
   [[ -n $session ]] && rex kill "$session" >/dev/null 2>&1
 }
@@ -103,7 +111,7 @@ session=$(printf '%s' "$created" | json 'd["session_id"]')
 block=$(printf '%s' "$created" | json 'd["initial_windows"][0]["block_ids"][0]')
 passed "created $session with $block"
 
-vim_argv="vim -u NONE -N --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile'"
+vim_argv="vim -u NONE -N $(vimrun_prelude nav) --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile'"
 rex send -s "$session" -b "$block" "$vim_argv" >/dev/null 2>"$err"
 rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err"
 

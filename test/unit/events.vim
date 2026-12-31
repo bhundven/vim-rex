@@ -176,7 +176,24 @@ t.Test('events: program status is cached', StatusIsCached)
 t.Test('events: a clear event removes the record', ClearRemovesTheRecord)
 t.Test('events: process and title are cached', ProcessAndTitleAreCached)
 t.Test('events: the foreground name is only a fallback', TheForegroundNameIsOnlyAFallback)
+# An explicit JSON null is `v:null`, and newer Vims reject assigning that to a
+# dict<any> with E1012 (measured on 9.2.1611 — 9.1.0016 and early 9.2 accept it,
+# so only the newest Vim catches a regression here).
+def NullPayloadsAreIgnored()
+  Run(() => {
+    var lines = [
+      '{"type":"session_event","payload":{"session_id":"s","event":{"type":"x","payload":null}}}',
+      '{"type":"session_event","payload":{"session_id":"s","event":null}}',
+      '{"type":"session_event","payload":{"session_id":"s","event":{"type":"block_event","payload":{"name":"process_changed","payload":null}}}}',
+    ]
+    for line in lines
+      t.False(events.Dispatch(line), 'a null payload is not a change')
+    endfor
+  })
+enddef
+
 t.Test('events: nonsense is ignored', NonsenseIsIgnored)
+t.Test('events: null payloads are ignored', NullPayloadsAreIgnored)
 t.Test('events: closed blocks are forgotten', ClosedBlocksAreForgotten)
 t.Test('events: a destroyed session empties everything', DestroyedSessionEmptiesEverything)
 t.Test('events: the statusline names other blocks', StatuslineShowsOtherBlocks)
