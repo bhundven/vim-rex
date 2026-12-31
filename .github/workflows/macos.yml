@@ -23,9 +23,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # macos-latest resolved to macos-26-arm64 when this was written. Pin
-  # macos-26 once that label has been seen to work: an unavailable label queues
-  # for ever and makes the job's logs undownloadable.
+  # The image is pinned: it was macos-26-arm64 on both dispatch runs, and a
+  # label that does not exist (macos-27 was tried once) queues for ever with
+  # logs that stay undownloadable.
   APP_DMG_FEED: https://blob.superlogical.com/public/rex-app/stable-arm64/appcast.xml
 
 jobs:
@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
+        os: [macos-26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
