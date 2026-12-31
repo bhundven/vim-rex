@@ -33,6 +33,10 @@ def ProbeMatchesThisVim()
 enddef
 
 def GetIsCached()
+  # This test needs a known environment: run from inside a Rex pane, $REX_BLOCK
+  # is already set and the first probe is not the empty one it assumes.
+  var saved_block = $REX_BLOCK
+  $REX_BLOCK = ''
   cap.Reset()
   var first = cap.Get()
   $REX_BLOCK = 'block:from-test'
@@ -41,7 +45,7 @@ def GetIsCached()
   t.False(second.block, 'the cached table keeps the probed value')
   cap.Reset()
   t.True(cap.Get().block, 'a fresh probe sees the new environment')
-  $REX_BLOCK = ''
+  $REX_BLOCK = saved_block
   cap.Reset()
 enddef
 

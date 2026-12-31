@@ -141,7 +141,7 @@ enddef
 def MissingRexIsNotAnError()
   ctx.Reset()
   NoFake()
-  var r = cli.RunSync(['client', 'ls', '--json'])
+  var r: cli.Result = cli.RunSync(['client', 'ls', '--json'])
   t.True(r.code != 0 || !empty(r.out), 'a call without a rex binary reports a failure')
   ctx.Reset()
 enddef

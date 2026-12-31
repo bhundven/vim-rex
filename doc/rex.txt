@@ -368,8 +368,8 @@ nothing fails silently. The buffer keeps the last 200 entries.
 10. DEVELOPMENT						*rex-development*
 
 :test/lint.sh
-	Markdown, Vim9-only purity (no Neovim, no Lua), and a Vim compile
-        check of every script.
+	Markdown, Vim9-only purity (no Neovim, no Lua), shell syntax, the
+	client-action rule, and a Vim compile check of every script.
 :vim -u NONE -N -es -S test/run.vim
 	Unit tests. No Rex, no app, no network: the CLI layer takes a fake
 	runner.
@@ -388,10 +388,74 @@ nothing fails silently. The buffer keeps the last 200 entries.
 :test/integration/pane.sh
 	Split, run, capture, label, float and close against a real session,
 	reading session.view after each step.
+:test/integration/api-contract.sh
+	What the plugin depends on in Rex, asserted by name: the API revision,
+	every `rex api describe` method we call, every CLI subcommand we run, and
+	the reply shapes and event envelope we parse. Rex renaming a field fails
+	here instead of somewhere confusing.
+:test/integration/screenlib.sh
+	The screen helpers in test/lib/screen.sh, tested against a pane that is
+	dirtied on purpose: they must report a drawn error and a "Press ENTER"
+	prompt, or every assertion built on them is decoration.
+:test/integration/rex-half-load.sh
+	The only suite that executes rex/vim_rex.lua: it starts a server of its
+	own on a unix socket with a generated config, then asserts that the four
+	vim_rex_* actions and the bindings were registered. `rex config check`
+	only validates syntax; this proves the file loads.
 :test/integration/agent.sh
 	A real Vim sends into a real pane that writes what it receives to a file,
 	so the paste, the refs, the snippet and the submit are compared byte for
 	byte. It also fails on any error in Vim's message area and on a pane
 	waiting at "Press ENTER".
+
+Each Rex suite skips itself and exits 0 when rex or a server is missing, so a
+bare runner stays green. Where Rex is meant to be present, export
+`VIM_REX_REQUIRE_REX=1`: the same condition then fails the suite, and a green
+run means the checks actually ran.
+
+Seeing what went wrong					*rex-debugging*
+
+The screen is the worst place to read an error: a pane parked at
+"Press ENTER" cannot be typed into, so `:messages` never reaches the command
+line, and what is on screen is a wrapped tail rather than the whole story.
+Four channels, most useful first:
+
+- `rex capture --unwrap --format=vt` keeps colours and joins the lines the
+  terminal wrapped, so a long "Error detected while processing ..." can be
+  read whole. test/lib/shot.sh renders that to a PNG through `aha` and a
+  headless browser when the picture itself is the question. This is how a
+  pane can be looked at without asking anyone for a screenshot; it works over
+  ssh, and macOS cannot do `screencapture` that way (TCC refuses).
+- `com.superlogical.terminal.format` with `unwrap` and `max_bytes`, plus
+  `blob_read` for the oversized part, returns the screen and the whole
+  scrollback from the server, with no app attached.
+- `rex capture --format=html` shows colours and emphasis as data, for example
+  `color: var(--vt-palette-2)` and `font-weight: bold`.
+- Vim's own `-V15<file>` log is written before the vimrc is read and cannot be
+  cancelled. test/lib/vimrun.sh adds a sourced hook that sets
+  `g:rex_log_file` and dumps `:messages` at VimLeavePre, and every Rex suite
+  prints those artifacts plus `test/lib/screen.sh`'s evidence when it fails.
+
+Two rules follow. Never leave Vim interactive in an automated run:
+`-c 'sleep N' -c 'qa!'` means no prompt can exist to swallow the next
+command. And do not rely on `redir` alone: a config or a plugin can cancel
+it, and errors raised while loading happen before any `-c` runs.
+
+Driving keys						*rex-testing-keys*
+
+`client.key` sends a keystroke through the app's own dispatcher and answers
+`{"handled": bool}`: `false` means no Lua key binding claimed the key and it
+went on to the terminal. It needs no Remote Control, which `rex do` does. The
+request carries `session_id` and a key object whose fields are all required:
+
+    {"session_id": "session:...",
+     "key": {"key": "key_h", "mods": "", "consumed_mods": "", "text": "h",
+             "unshifted_codepoint": 104, "composing": false,
+             "action": "press"}}
+
+`key` is the W3C physical key in snake_case (`key_a`, `digit_1`, `enter`),
+`action` is press, release or repeat, and `text` is what the layout produced.
+Use it as `rex -C CLIENT api call client.key ...`. To follow a pane's output
+live instead of polling, use `data.connect` or `rex block stream BLOCK`.
 
 vim:tw=78:ts=8:noet:ft=help:norl:

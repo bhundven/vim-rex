@@ -27,6 +27,11 @@ for arg in "$@"; do
   esac
 done
 
+# A required dependency is not optional: fail instead of skipping when asked.
+# shellcheck source=../lib/skip.sh
+source "$root/test/lib/skip.sh"
+require_rex events
+
 status=0
 failures=0
 passed() { printf 'events: ok   %s\n' "$*"; }
@@ -40,6 +45,11 @@ rex api call session.list >/dev/null 2>&1 || {
   exit 0
 }
 
+# shellcheck source=../lib/screen.sh
+source "$root/test/lib/screen.sh"
+source "$root/test/lib/vimrun.sh"
+source "$root/test/lib/shot.sh"
+
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
 label="vim-rex-events-$$"
@@ -48,14 +58,23 @@ block=""
 err=$(mktemp)
 out=$(mktemp)
 cleanup() {
+  if ((status != 0)) && [[ -n $session && -n $block ]]; then
+    # What a human would see, from Rex rather than from Vim: the pane text
+    # survives a hit-enter prompt and cannot be cancelled by a config.
+    screen_tail_evidence "$session" "$block" events 40 >&2
+    shot=$(pane_shot "${VIMRUN_DIR:-/tmp/vim-rex-artifacts}/events.png" "$session" "$block") && echo "  image: $shot" >&2
+    vimrun_dump events 20 >&2
+  fi
   rm -f "$err" "$out"
   [[ -n $session ]] && rex kill "$session" >/dev/null 2>&1
 }
 trap cleanup EXIT
 
 vim_cmd() {
-  rex send -b "$block" "$1" >/dev/null 2>"$err"
-  rex send-key -b "$block" enter >/dev/null 2>>"$err"
+  rex send -s "$session" -b "$block" "$1" >/dev/null 2>"$err" ||
+    failed "rex send to $block: $(head -1 "$err")"
+  rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err" ||
+    failed "rex send-key to $block: $(head -1 "$err")"
 }
 
 # wait_for_statusline <pattern> [timeout]
@@ -89,20 +108,22 @@ session=$(printf '%s' "$created" | json 'd["session_id"]')
 block=$(printf '%s' "$created" | json 'd["initial_windows"][0]["block_ids"][0]')
 passed "created $session with $block"
 
-rex send -b "$block" "vim -u NONE -N --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at'" >/dev/null 2>"$err"
-rex send-key -b "$block" enter >/dev/null 2>>"$err"
+# redir is live before the vimrc, so startup errors land in a file that a
+# "Press ENTER" prompt cannot block; see test/lib/vimrun.sh.
+rex send -s "$session" -b "$block" "vim -u NONE -N $(vimrun_prelude events) --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile'" >/dev/null 2>"$err"
+rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err"
 
 foreground=""
 for _ in $(seq 1 100); do
   foreground=$(rex api call -s "$session" com.superlogical.terminal.process \
     "{\"block_id\":\"$block\"}" 2>/dev/null | json 'd.get("foreground",{}).get("name","")')
-  [[ $foreground == vim ]] && break
+  [[ $foreground == vim || $foreground == vim.* ]] && break
   sleep 0.1
 done
-if [[ $foreground == vim ]]; then
+if [[ $foreground == vim || $foreground == vim.* ]]; then
   passed "vim started in the pane"
 else
-  failed "vim did not start (foreground=${foreground:-?})"
+  failed "vim did not start (foreground=${foreground:-?}): $(head -1 "$err")"
   exit "$status"
 fi
 
@@ -123,7 +144,7 @@ fi
 # A shell reports working, then done, the way an agent would: the record is
 # written to its own terminal, which is where the server reads it from.
 probe="printf '\\033]7501;state=working:app=pi:msg=c3RhcnRlZA\\033\\\\'; sleep 2; printf '\\033]7501;state=done:app=pi:msg=ZmluaXNoZWQ=\\033\\\\'; sleep 30"
-rex split -b "$block" --split=right --ratio 50 -- sh -c "$probe" >/dev/null 2>"$err" ||
+rex split -s "$session" -b "$block" --split=right --ratio 50 -- sh -c "$probe" >/dev/null 2>"$err" ||
   failed "rex split: $(head -1 "$err")"
 
 if wait_for_statusline 'working'; then
@@ -145,6 +166,16 @@ if wait_for_statusline 'self-report' 5; then
   failed "our own status leaked into the statusline"
 else
   passed "our own status is left to Rex, not the statusline"
+fi
+
+check_screen "after the event checks" "$session" "$block"
+
+# The real assertion: what Vim recorded, not what fits on the screen.
+if errs=$(vimrun_errors events) && [[ -n $errs ]]; then
+  failed "Vim recorded errors: $(printf '%s' "$errs" | head -2 | tr '\n' ' ')"
+  vimrun_dump events 20 >&2
+else
+  passed "Vim recorded no errors in its messages"
 fi
 
 echo

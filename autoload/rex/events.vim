@@ -85,12 +85,9 @@ export def Dispatch(line: string): bool
   if type(payload) != v:t_dict
     return false
   endif
-  var event: dict<any> = get(payload, 'event', {})
-  if type(event) != v:t_dict
-    return false
-  endif
+  var event = ctx.Dict(get(payload, 'event', {}))
   var name = EventName(event)
-  var body: dict<any> = get(event, 'payload', {})
+  var body = ctx.Dict(get(event, 'payload', {}))
   var changed = false
 
   if name ==# 'program_status_changed'
@@ -119,7 +116,7 @@ enddef
 # A block event carries its own name in the body; a session event is the name.
 def EventName(event: dict<any>): string
   if get(event, 'type', '') ==# 'block_event'
-    var body: dict<any> = get(event, 'payload', {})
+    var body = ctx.Dict(get(event, 'payload', {}))
     var name = get(body, 'name', '')
     return type(name) == v:t_string ? name : ''
   endif
@@ -135,7 +132,7 @@ def ApplyStatus(body: dict<any>): bool
   if type(record) != v:t_dict
     return Forget(body)
   endif
-  var inner: dict<any> = get(record, 'record', {})
+  var inner = ctx.Dict(get(record, 'record', {}))
   if empty(inner)
     return Forget(body)
   endif
@@ -156,8 +153,8 @@ def ApplyProgram(body: dict<any>): bool
   if empty(block)
     return false
   endif
-  var inner: dict<any> = get(body, 'payload', {})
-  var foreground: dict<any> = get(inner, 'foreground', {})
+  var inner = ctx.Dict(get(body, 'payload', {}))
+  var foreground = ctx.Dict(get(inner, 'foreground', {}))
   var name = get(foreground, 'name', '')
   if type(name) != v:t_string
     return false
@@ -171,7 +168,7 @@ def ApplyTitle(body: dict<any>): bool
   if empty(block)
     return false
   endif
-  var inner: dict<any> = get(body, 'payload', {})
+  var inner = ctx.Dict(get(body, 'payload', {}))
   var title = get(inner, 'title', '')
   if type(title) != v:t_string
     return false

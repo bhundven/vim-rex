@@ -26,6 +26,11 @@ for arg in "$@"; do
   esac
 done
 
+# A required dependency is not optional: fail instead of skipping when asked.
+# shellcheck source=../lib/skip.sh
+source "$root/test/lib/skip.sh"
+require_rex agent
+
 status=0
 failures=0
 passed() { printf 'agent: ok   %s\n' "$*"; }
@@ -39,6 +44,11 @@ rex api call session.list >/dev/null 2>&1 || {
   exit 0
 }
 
+# shellcheck source=../lib/screen.sh
+source "$root/test/lib/screen.sh"
+source "$root/test/lib/vimrun.sh"
+source "$root/test/lib/shot.sh"
+
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
 label="vim-rex-agent-$$"
@@ -49,6 +59,14 @@ file=$(mktemp)
 workdir=$(mktemp -d)
 msgs=$(mktemp)
 cleanup() {
+  # On failure, the artifacts are the evidence; the screen is not.
+  if ((status != 0)); then
+    # What a human would see, from Rex rather than from Vim: the pane text
+    # survives a hit-enter prompt and cannot be cancelled by a config.
+    screen_tail_evidence "$session" "$block" agent 40 >&2
+    shot=$(pane_shot "${VIMRUN_DIR:-/tmp/vim-rex-artifacts}/agent.png" "$session" "$block") && echo "  image: $shot" >&2
+    vimrun_dump agent 20 >&2
+  fi
   rm -rf "$err" "$file" "$msgs" "$workdir"
   [[ -n $session ]] && rex kill "$session" >/dev/null 2>&1
 }
@@ -56,19 +74,6 @@ trap cleanup EXIT
 
 # Any error Vim writes to its message area is a failure here too: that is what a
 # user would see at the bottom of the pane.
-# What is drawn in the pane right now: the same picture a user sees, including
-# "Press ENTER" prompts, which is where Vim parks after a long message.
-screen() {
-  rex api call -s "$session" com.superlogical.terminal.format \
-    "{\"block_id\":\"$block\",\"format\":\"text\",\"trim\":true}" 2>/dev/null |
-    json 'd.get("text","")' | grep -v '^$'
-}
-
-dump_screen() {
-  echo "agent: last screen:" >&2
-  screen | tail -6 | sed 's/^/  | /' >&2
-}
-
 check_messages() {
   local what=$1
   rm -f "$msgs"
@@ -88,8 +93,10 @@ check_messages() {
 }
 
 vim_cmd() {
-  rex send -b "$block" "$1" >/dev/null 2>"$err"
-  rex send-key -b "$block" enter >/dev/null 2>>"$err"
+  rex send -s "$session" -b "$block" "$1" >/dev/null 2>"$err" ||
+    failed "rex send to $block: $(head -1 "$err")"
+  rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err" ||
+    failed "rex send-key to $block: $(head -1 "$err")"
 }
 
 # wait_for_file <description> <expected content> [timeout]
@@ -129,26 +136,26 @@ session=$(printf '%s' "$created" | json 'd["session_id"]')
 block=$(printf '%s' "$created" | json 'd["initial_windows"][0]["block_ids"][0]')
 passed "created $session with $block"
 
-rex send -b "$block" "vim -u NONE -N --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile' --cmd 'cd $workdir'" >/dev/null 2>"$err"
-rex send-key -b "$block" enter >/dev/null 2>>"$err"
+rex send -s "$session" -b "$block" "vim -u NONE -N $(vimrun_prelude agent) --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile' --cmd 'cd $workdir'" >/dev/null 2>"$err"
+rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err"
 foreground=""
 for _ in $(seq 1 100); do
   foreground=$(rex api call -s "$session" com.superlogical.terminal.process \
     "{\"block_id\":\"$block\"}" 2>/dev/null | json 'd.get("foreground",{}).get("name","")')
-  [[ $foreground == vim ]] && break
+  [[ $foreground == vim || $foreground == vim.* ]] && break
   sleep 0.1
 done
-if [[ $foreground == vim ]]; then
+if [[ $foreground == vim || $foreground == vim.* ]]; then
   passed "vim started with the plugin"
 else
-  failed "vim did not start (foreground=${foreground:-?})"
+  failed "vim did not start (foreground=${foreground:-?}): $(head -1 "$err")"
   exit "$status"
 fi
 
 # The receiver: cat writing to a file, so the bytes are on disk.
 # stdbuf -o0: cat's own buffering would hide everything until it exits, and the
 # point is to read what arrived after each step.
-cat_block=$(rex split -b "$block" --split=right --ratio 40 --json -- sh -c "stdbuf -o0 cat > '$file'" 2>"$err" |
+cat_block=$(rex split -s "$session" -b "$block" --split=right --ratio 40 --json -- sh -c "stdbuf -o0 cat > '$file'" 2>"$err" |
   json 'd["block_ids"][0]')
 if [[ -n $cat_block ]]; then
   passed "started a cat pane ($(printf '%s' "$cat_block" | cut -c1-20)…)"
@@ -250,13 +257,7 @@ else
 fi
 
 # 8. The pane never parks on "Press ENTER" ---------------------------------
-# 6. The pane never parks on "Press ENTER" ---------------------------------
-if screen | grep -q 'Press ENTER'; then
-  failed "the pane is waiting on a Press ENTER prompt"
-  dump_screen
-else
-  passed "the pane is not waiting on a prompt"
-fi
+check_screen "after the comments" "$session" "$block"
 
 echo
 if ((status == 0)); then

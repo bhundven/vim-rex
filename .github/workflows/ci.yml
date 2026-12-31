@@ -12,20 +12,45 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Pinned inputs. Renovate opens the PRs that move them; nothing here floats on
+# its own, because a green run has to mean the same thing tomorrow as today.
+#
+#   - every action is pinned by digest, with the tag in a trailing comment
+#   - markdownlint-cli2 is pinned: an unpinned `npm install -g` can turn the
+#     lint job red without a single change in this repository
+#   - the runner image is pinned: `ubuntu-latest` moves, which silently changes
+#     both the apt packages and the cache keys
+#
+# apt package versions are deliberately not pinned; they follow the pinned
+# image, and exact Ubuntu versions are not something Renovate can usefully
+# track. The cache `version:` below is the manual invalidation handle.
+
 jobs:
   lint:
     name: lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       # v6.0.3 and later initialise the work tree with the remote's object
       # format; this repository uses SHA-256, older versions fail to fetch.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # vim-nox for the compile check, lua5.4 for the Rex half, python3-yaml
+      # for the workflow parse. The action caches the .debs and skips
+      # `apt-get update` on a hit, which is where the time goes.
       - name: Install tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends vim-nox lua5.4 python3-yaml
-          npm install --global markdownlint-cli2
+        uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899 # v2.1.0
+        with:
+          packages: vim-nox lua5.4 python3-yaml
+          version: 1.0
+
+      - name: Cache npm
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-markdownlint-cli2@0.25.0
+
+      - name: Install markdownlint-cli2
+        run: npm install --global markdownlint-cli2@0.25.0
 
       - name: Vim version
         run: vim --version | head -3
@@ -38,14 +63,15 @@ jobs:
 
   test:
     name: test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Vim
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends vim-nox
+        uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899 # v2.1.0
+        with:
+          packages: vim-nox
+          version: 1.0
 
       - name: Vim version
         run: vim --version | head -3
@@ -53,9 +79,24 @@ jobs:
       - name: Unit tests
         run: test/run.sh
 
-      # No Rex on a hosted runner: these skip themselves and exit 0.
+      # No Rex on a hosted runner: these skip themselves and exit 0. Anywhere
+      # rex is installed, export VIM_REX_REQUIRE_REX=1 so a missing server or
+      # CLI fails instead of reporting green.
+      - name: "Contract: the Rex API we depend on"
+        run: test/integration/api-contract.sh
+
+      # The contract suite is the one that fails first and names what moved, so
+      # it runs before the suites that would otherwise fail somewhere confusing.
       - name: "Integration: scratch session"
         run: test/integration/run.sh
+
+      - name: "Integration: screen helpers"
+        run: test/integration/screenlib.sh
+
+      # Loads rex/vim_rex.lua in a scratch server it starts itself: the only
+      # suite that executes the Rex-side half. Skips when rex is absent.
+      - name: "Integration: the Rex-side Lua half"
+        run: test/integration/rex-half-load.sh
 
       - name: "Integration: navigation"
         run: test/integration/nav.sh

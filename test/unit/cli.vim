@@ -52,7 +52,7 @@ enddef
 
 def RunSyncUsesTheRunner()
   WithFake(0, 'hello', '')
-  var r = cli.RunSync(['version'])
+  var r: cli.Result = cli.RunSync(['version'])
   t.Eq(0, r.code)
   t.Eq('hello', r.out)
   t.True(r.Ok(), 'a zero exit status is ok')
@@ -61,7 +61,7 @@ enddef
 
 def RunSyncReportsFailures()
   WithFake(2, '', 'no such session')
-  var r = cli.RunSync(['api', 'call'])
+  var r: cli.Result = cli.RunSync(['api', 'call'])
   t.Eq(2, r.code)
   t.False(r.Ok())
   t.Eq('no such session', r.err)
@@ -99,7 +99,7 @@ def RunSyncAgainstTheRealRex()
   var saved_server = $REX_SERVER
   $REX_SERVER = ''
   NoFake()
-  var r = cli.RunSync(['version'])
+  var r: cli.Result = cli.RunSync(['version'])
   t.Eq(0, r.code, 'rex version exits 0')
   t.Match('^rex ', r.out, 'rex version prints its name')
   $REX_SERVER = saved_server

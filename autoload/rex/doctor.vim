@@ -40,7 +40,7 @@ def RexLine(caps: dict<any>): string
   if !caps.rex
     return printf('rex: not found (g:rex_bin = %s)', cap.RexBin())
   endif
-  var result = cli.RunSync(['version'])
+  var result: cli.Result = cli.RunSync(['version'])
   if !result.Ok()
     return printf('rex: %s failed (%s)', cap.RexBin(), FirstLine(result.err, result.code))
   endif

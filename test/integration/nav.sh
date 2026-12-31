@@ -27,6 +27,11 @@ for arg in "$@"; do
   esac
 done
 
+# A required dependency is not optional: fail instead of skipping when asked.
+# shellcheck source=../lib/skip.sh
+source "$root/test/lib/skip.sh"
+require_rex nav
+
 status=0
 failures=0
 passed() { printf 'nav: ok   %s\n' "$*"; }
@@ -40,6 +45,11 @@ rex api call session.list >/dev/null 2>&1 || {
   exit 0
 }
 
+# shellcheck source=../lib/screen.sh
+source "$root/test/lib/screen.sh"
+source "$root/test/lib/vimrun.sh"
+source "$root/test/lib/shot.sh"
+
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
 label="vim-rex-nav-$$"
@@ -47,6 +57,14 @@ session=""
 block=""
 err=$(mktemp)
 cleanup() {
+  # On failure, the artifacts are the evidence; the screen is not.
+  if ((status != 0)); then
+    # What a human would see, from Rex rather than from Vim: the pane text
+    # survives a hit-enter prompt and cannot be cancelled by a config.
+    screen_tail_evidence "$session" "$block" nav 40 >&2
+    shot=$(pane_shot "${VIMRUN_DIR:-/tmp/vim-rex-artifacts}/nav.png" "$session" "$block") && echo "  image: $shot" >&2
+    vimrun_dump nav 20 >&2
+  fi
   rm -f "$err"
   [[ -n $session ]] && rex kill "$session" >/dev/null 2>&1
 }
@@ -79,8 +97,10 @@ wait_for() {
 
 # Send a command to the Vim in the first block: the text, then Enter.
 vim_cmd() {
-  rex send -b "$block" "$1" >/dev/null 2>"$err"
-  rex send-key -b "$block" enter >/dev/null 2>>"$err"
+  rex send -s "$session" -b "$block" "$1" >/dev/null 2>"$err" ||
+    failed "rex send to $block: $(head -1 "$err")"
+  rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err" ||
+    failed "rex send-key to $block: $(head -1 "$err")"
 }
 
 # 1. Scratch session with Vim in its only block ------------------------------
@@ -93,26 +113,26 @@ session=$(printf '%s' "$created" | json 'd["session_id"]')
 block=$(printf '%s' "$created" | json 'd["initial_windows"][0]["block_ids"][0]')
 passed "created $session with $block"
 
-vim_argv="vim -u NONE -N --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim'"
-rex send -b "$block" "$vim_argv" >/dev/null 2>"$err"
-rex send-key -b "$block" enter >/dev/null 2>>"$err"
+vim_argv="vim -u NONE -N $(vimrun_prelude nav) --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile'"
+rex send -s "$session" -b "$block" "$vim_argv" >/dev/null 2>"$err"
+rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err"
 
 foreground=""
 for _ in $(seq 1 100); do
   foreground=$(rex api call -s "$session" com.superlogical.terminal.process \
     "{\"block_id\":\"$block\"}" 2>/dev/null | json 'd.get("foreground",{}).get("name","")')
-  [[ $foreground == vim ]] && break
+  [[ $foreground == vim || $foreground == vim.* ]] && break
   sleep 0.1
 done
-if [[ $foreground == vim ]]; then
+if [[ $foreground == vim || $foreground == vim.* ]]; then
   passed "vim started in the pane"
 else
-  failed "vim did not start (foreground=${foreground:-?})"
+  failed "vim did not start (foreground=${foreground:-?}): $(head -1 "$err")"
   exit "$status"
 fi
 
 # 2. A shell pane beside Vim -------------------------------------------------
-if rex split -b "$block" --split=right --ratio 50 -- sh >/dev/null 2>"$err"; then
+if rex split -s "$session" -b "$block" --split=right --ratio 50 -- sh >/dev/null 2>"$err"; then
   passed "split a shell pane to the right"
 else
   failed "rex split: $(head -1 "$err")"
@@ -177,6 +197,8 @@ if wait_for "unzoomed" 'v["zoomed"] is None' 5; then
 else
   failed "RexZoom left the pane zoomed ($(layout))"
 fi
+
+check_screen "after the navigation" "$session" "$block"
 
 echo
 if ((status == 0)); then

@@ -24,6 +24,11 @@ for arg in "$@"; do
   esac
 done
 
+# A required dependency is not optional: fail instead of skipping when asked.
+# shellcheck source=../lib/skip.sh
+source "$root/test/lib/skip.sh"
+require_rex status
+
 status=0
 failures=0
 passed() { printf 'status: ok   %s\n' "$*"; }
@@ -37,6 +42,11 @@ rex api call session.list >/dev/null 2>&1 || {
   exit 0
 }
 
+# shellcheck source=../lib/screen.sh
+source "$root/test/lib/screen.sh"
+source "$root/test/lib/vimrun.sh"
+source "$root/test/lib/shot.sh"
+
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
 label="vim-rex-status-$$"
@@ -44,6 +54,14 @@ session=""
 block=""
 err=$(mktemp)
 cleanup() {
+  # On failure, the artifacts are the evidence; the screen is not.
+  if ((status != 0)); then
+    # What a human would see, from Rex rather than from Vim: the pane text
+    # survives a hit-enter prompt and cannot be cancelled by a config.
+    screen_tail_evidence "$session" "$block" status 40 >&2
+    shot=$(pane_shot "${VIMRUN_DIR:-/tmp/vim-rex-artifacts}/status.png" "$session" "$block") && echo "  image: $shot" >&2
+    vimrun_dump status 20 >&2
+  fi
   rm -f "$err"
   [[ -n $session ]] && rex kill "$session" >/dev/null 2>&1
 }
@@ -72,8 +90,10 @@ wait_for() {
 }
 
 vim_cmd() {
-  rex send -b "$block" "$1" >/dev/null 2>"$err"
-  rex send-key -b "$block" enter >/dev/null 2>>"$err"
+  rex send -s "$session" -b "$block" "$1" >/dev/null 2>"$err" ||
+    failed "rex send to $block: $(head -1 "$err")"
+  rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err" ||
+    failed "rex send-key to $block: $(head -1 "$err")"
 }
 
 # 1. Scratch session with Vim running the plugin ------------------------------
@@ -88,20 +108,20 @@ passed "created $session with $block"
 
 # shortmess+=at keeps a chatty :make from parking Vim on "Press ENTER", which
 # would block the quickfix events this suite is about (and is rude to look at).
-rex send -b "$block" "vim -u NONE -N --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at'" >/dev/null 2>"$err"
-rex send-key -b "$block" enter >/dev/null 2>>"$err"
+rex send -s "$session" -b "$block" "vim -u NONE -N $(vimrun_prelude status) --cmd 'set rtp^=$root' --cmd 'runtime plugin/rex.vim' --cmd 'set shortmess+=at' --cmd 'set noswapfile'" >/dev/null 2>"$err"
+rex send-key -s "$session" -b "$block" enter >/dev/null 2>>"$err"
 
 foreground=""
 for _ in $(seq 1 100); do
   foreground=$(rex api call -s "$session" com.superlogical.terminal.process \
     "{\"block_id\":\"$block\"}" 2>/dev/null | json 'd.get("foreground",{}).get("name","")')
-  [[ $foreground == vim ]] && break
+  [[ $foreground == vim || $foreground == vim.* ]] && break
   sleep 0.1
 done
-if [[ $foreground == vim ]]; then
+if [[ $foreground == vim || $foreground == vim.* ]]; then
   passed "vim started in the pane"
 else
-  failed "vim did not start (foreground=${foreground:-?})"
+  failed "vim did not start (foreground=${foreground:-?}): $(head -1 "$err")"
   exit "$status"
 fi
 
@@ -156,6 +176,8 @@ if wait_for "cleared" 'r == {}' 5; then
 else
   failed "RexStatus clear left a record behind"
 fi
+
+check_screen "after the status checks" "$session" "$block"
 
 echo
 if ((status == 0)); then

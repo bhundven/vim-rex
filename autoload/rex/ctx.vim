@@ -93,6 +93,16 @@ export def Decode(text: string): dict<any>
   return type(decoded) == v:t_dict ? decoded : {}
 enddef
 
+# A dict from a JSON reply, or an empty one. `get()` returns v:null for a key
+# whose value is null, and newer Vims reject assigning that to a dict<any> with
+# E1012 (measured on 9.2.1611; 9.1.0016 and this box's 9.2 accept it).
+export def Dict(value: any): dict<any>
+  if type(value) != v:t_dict
+    return {}
+  endif
+  return value
+enddef
+
 # Is a Rex app attached to the server? Client-only niceties are gated on this
 # and never carry a feature on their own.
 export def HasClient(): bool
@@ -108,7 +118,7 @@ enddef
 
 def ProbeClient()
   client_probed = true
-  var r = cli.RunSync(['client', 'ls', '--json'])
+  var r: cli.Result = cli.RunSync(['client', 'ls', '--json'])
   if !r.Ok()
     return
   endif
@@ -119,7 +129,7 @@ def ProbeClient()
   var entries: list<any> = clients
   for entry in entries
     var candidate: dict<any> = entry
-    var info: dict<any> = get(candidate, 'info', {})
+    var info = Dict(get(candidate, 'info', {}))
     if get(info, 'kind', '') !=# 'app'
       continue
     endif

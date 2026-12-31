@@ -1,0 +1,94 @@
+name: Rex integration
+
+# The only workflow that runs the plugin against a real Rex server. Everything
+# in ci.yml is Vim-side; see prompt.md ("CI coverage and dependencies").
+#
+# UNPROVEN: the development box has no network access to the installer, so the
+# install step has never been executed. Run this by hand once (Actions ▸ Rex
+# integration ▸ Run workflow), and only add push/pull_request triggers after it
+# has been green at least once. Until then ci.yml stays the gate.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rex-${{ github.ref }}
+  cancel-in-progress: true
+
+# Superlogical Rex (the session/terminal server), not the tools that share the
+# name: apt's `rex` is the Perl RexOps framework. Hand-pinned because there is
+# no public repository for Renovate's github-releases datasource to track.
+env:
+  REX_VERSION: "1.0.1"
+
+jobs:
+  rex:
+    name: rex ${{ github.workflow }}
+    runs-on: ubuntu-24.04
+    steps:
+      # This repository uses SHA-256 object ids; actions/checkout before v6.0.3
+      # fails with `mismatched algorithms`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Vim and python3
+        uses: awalsh128/cache-apt-pkgs-action@e2386ded6683564b40299d8b8e2ecd74275cd899 # v2.1.0
+        with:
+          packages: vim-nox lua5.4
+          version: 1.0
+
+      # The installer drops a self-contained binary in /usr/local/bin, so cache
+      # that path and the version key decides when it is replaced.
+      - name: Cache rex
+        id: rex
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: /usr/local/bin/rex
+          key: rex-${{ runner.os }}-${{ env.REX_VERSION }}
+
+      - name: Install rex ${{ env.REX_VERSION }}
+        if: steps.rex.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh -s -- --tarball
+          test -x /usr/local/bin/rex
+
+      # Fail here rather than in a suite: a `rex` without an api revision is a
+      # different program, and every assertion below would be meaningless.
+      - name: Verify it is Superlogical Rex
+        run: |
+          set -euo pipefail
+          rex version
+          rex version | grep -q '^api: revision [0-9]' ||
+            { echo "::error::this is not the Rex this plugin targets ($(command -v rex))"; exit 1; }
+
+      - name: Start a server
+        run: |
+          set -euo pipefail
+          rex server start
+          rex server status
+
+      # VIM_REX_REQUIRE_REX makes a missing server or CLI a failure instead of a
+      # silent skip, so a green run here means the checks ran.
+      - name: Contract and suites against a real server
+        env:
+          VIM_REX_REQUIRE_REX: "1"
+        run: |
+          set -uo pipefail
+          status=0
+          for suite in api-contract run screenlib nav status events agent pane; do
+            echo "::group::$suite"
+            test/integration/$suite.sh || status=1
+            echo "::endgroup::"
+          done
+          test/rex-half.sh || status=1
+          exit $status
+
+      - name: Server log on failure
+        if: failure()
+        run: rex server logs || true
+
+      - name: Stop the server
+        if: always()
+        run: rex server stop || true

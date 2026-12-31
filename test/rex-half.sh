@@ -27,6 +27,11 @@ for arg in "$@"; do
   esac
 done
 
+# A required dependency is not optional: fail instead of skipping when asked.
+# shellcheck source=../lib/skip.sh
+source "$root/test/lib/skip.sh"
+require_rex rex-half
+
 status=0
 failed() { status=1; printf 'rex-half: FAIL %s\n' "$*"; }
 passed() { printf 'rex-half: ok   %s\n' "$*"; }

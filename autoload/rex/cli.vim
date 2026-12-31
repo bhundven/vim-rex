@@ -13,6 +13,13 @@ import autoload 'rex/log.vim'
 # caller that accepts a blocked editor at all.
 const sync_budget: number = 2000
 
+# A Result has to be held in a variable *declared with this type* once it
+# crosses a script boundary. On Vim 9.1.0016 an untyped
+# `var r = cli.RunSync(...)` in another script loses the class, and r.code,
+# r.out, r.err and r.Ok() each raise E715: Dictionary required. Typed parameters
+# such as `(r: cli.Result)` are unaffected, which is why the cli.Run() callbacks
+# are safe and the RunSync() callers need the annotation. Vim 9.2 does not care,
+# so only the ubuntu-24.04 CI job (vim 9.1.0016) catches a regression here.
 export class Result
   var code: number = 0
   var out: string = ''

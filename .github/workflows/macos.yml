@@ -1,0 +1,178 @@
+name: macOS app
+
+# The macOS half of the plugin: a real Rex app, a real server it starts itself,
+# the Rex-side Lua half loaded from a config, and keystrokes sent through the
+# app's own key dispatcher.
+#
+# Discovered and proven by the spike in PR #14, with every step measured on a
+# hosted runner. Nothing here tolerates failure: if the app stops attaching, or
+# the Lua half stops registering, or a bound key stops being claimed, this job
+# goes red. That is the whole point — the spike used continue-on-error, so a
+# green run there proved nothing without reading the log.
+#
+# Manual only. macOS minutes are finite, the answers change only when Rex or the
+# app changes, and the run needs the app to launch cleanly on a fresh runner.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # macos-latest resolved to macos-26-arm64 when this was written. Pin
+  # macos-26 once that label has been seen to work: an unavailable label queues
+  # for ever and makes the job's logs undownloadable.
+  APP_DMG_FEED: https://blob.superlogical.com/public/rex-app/stable-arm64/appcast.xml
+
+jobs:
+  app:
+    name: app on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # The app carries its own server and CLI; the Linux installer refuses
+      # macOS ("installs Rex on Linux and FreeBSD only").
+      - name: Install the app from its own appcast
+        run: |
+          set -euo pipefail
+          curl -fsSL "$APP_DMG_FEED" -o /tmp/appcast.xml
+          url=$(grep -oE 'url="[^"]+"' /tmp/appcast.xml | head -1 | cut -d'"' -f2)
+          echo "enclosure: $url"
+          curl -fsSL "$url" -o /tmp/rex.dmg
+          hdiutil attach -nobrowse -readonly /tmp/rex.dmg
+          app=$(ls -d /Volumes/*ex*/Rex.app | head -1)
+          sudo cp -R "$app" /Applications/
+          hdiutil detach "$(dirname "$app")" || true
+          sudo xattr -dr com.apple.quarantine /Applications/Rex.app || true
+          ls -d /Applications/Rex.app
+
+      # `open -a Rex` fails right after cp -R: LaunchServices has not indexed a
+      # bundle that appeared seconds ago. Opening the path works.
+      - name: Launch it
+        run: |
+          set -euo pipefail
+          open /Applications/Rex.app
+          for i in $(seq 1 30); do [ -x "/Applications/Rex.app/Contents/MacOS/Rex" ] && break; sleep 1; done
+          sleep 10
+          pgrep -fl 'Rex' | head -5
+
+      # The app installs a CLI beside the server it runs; nothing else provides
+      # one on macOS.
+      - name: Resolve the CLI
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            cand="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
+            [ -x "$cand" ] && break
+            sleep 1
+          done
+          test -x "$cand"
+          echo "cli: $cand"
+          sudo ln -sf "$cand" /usr/local/bin/rex
+          rex version
+          rex version | grep -q '^api: revision [0-9]' || {
+            echo "::error::this is not the Rex this plugin targets"; exit 1; }
+
+      # The config is server-side: the app loads the config of the server it is
+      # connected to, which is why this works headlessly at all.
+      - name: Load the Rex-side Lua half
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.config/rex"
+          cat > "$HOME/.config/rex/init.lua" <<'LUA'
+          package.path = os.getenv("GITHUB_WORKSPACE") .. "/rex/?.lua;" .. package.path
+          local ok, err = pcall(function() require("vim_rex").setup() end)
+          if not ok then rex.log("vim_rex setup failed: " .. tostring(err)) end
+          LUA
+          rex config check "$HOME/.config/rex/init.lua"
+          # Restart the server as well as the app: killing only Rex.app leaves
+          # "Rex Server.app/.../rex server run" holding the config state it read
+          # at startup, which reads as "exists: no, generation: 1".
+          pkill -f 'Rex Server.app/Contents/MacOS/rex' || true
+          pkill -f '/Applications/Rex.app/Contents/MacOS/Rex' || true
+          sleep 4
+          open /Applications/Rex.app
+          for i in $(seq 1 40); do rex api call session.list >/dev/null 2>&1 && break; sleep 1; done
+          rex keymap | tail -3
+
+      - name: The app attaches, and the Lua half is registered
+        run: |
+          set -euo pipefail
+          app=""
+          for i in $(seq 1 45); do
+            app=$(rex client ls --json | python3 -c 'import json,sys; cs=json.load(sys.stdin).get("clients",[]); apps=[c["client_id"] for c in cs if c.get("info",{}).get("kind")=="app"]; print(apps[0] if apps else "")')
+            [ -n "$app" ] && break
+            sleep 2
+          done
+          test -n "$app" || { echo "::error::no app client attached"; exit 1; }
+          echo "app: $app"
+          rex -C "$app" api call client.keymap '{}' | python3 test/lib/rexassert.py bindings vim_rex.lua
+          for name in vim_rex_focus vim_rex_move vim_rex_resize vim_rex_close; do
+            rex actions | grep -q "^$name\b" || { echo "::error::$name not registered"; exit 1; }
+            echo "registered: $name"
+          done
+
+      # The three cases that define the design: a bound key over a shell pane is
+      # claimed and moves focus; an unbound key is not; a bound key over a Vim
+      # pane falls through and leaves focus alone.
+      - name: Keystroke matrix
+        run: |
+          set -euo pipefail
+          app=$(rex client ls --json | python3 -c 'import json,sys; cs=json.load(sys.stdin).get("clients",[]); print([c["client_id"] for c in cs if c.get("info",{}).get("kind")=="app"][0])')
+          created=$(rex new "keystrokes-$$" --json)
+          S=$(printf '%s' "$created" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session_id"])')
+          B1=$(printf '%s' "$created" | python3 -c 'import json,sys; print(json.load(sys.stdin)["initial_windows"][0]["block_ids"][0])')
+          B2=$(rex split -s "$S" -b "$B1" --split=right --ratio=50 --json -- sh | python3 -c 'import json,sys; print(json.load(sys.stdin)["block_ids"][0])')
+          rex block focus -s "$S" "$B1"
+          sleep 1
+          focused() { rex api call -s "$S" session.view | python3 -c 'import json,sys; v=json.load(sys.stdin); w=[x for x in v["windows"] if x["window_id"]==v["active_window_id"]][0]; print(w.get("focused_block_id",""))'; }
+          # arrow_right, not key_right: the key is named after its W3C code.
+          key() { rex -C "$app" api call client.key "{\"session_id\":\"$S\",\"key\":{\"key\":\"$1\",\"mods\":\"$2\",\"consumed_mods\":\"\",\"text\":\"$3\",\"unshifted_codepoint\":$4,\"composing\":false,\"action\":\"press\"}}"; }
+
+          before=$(focused)
+          handled=$(key arrow_right "alt+cmd" "" 39 | python3 test/lib/rexassert.py handled true | sed 's/handled=//')
+          sleep 1
+          after=$(focused)
+          echo "shell pane: handled=$handled moved=$([ "$before" != "$after" ] && echo yes || echo no)"
+          [ "$handled" = "True" ] || { echo "::error::a bound key over a shell pane was not handled"; exit 1; }
+          [ "$before" != "$after" ] || { echo "::error::a bound focus key did not move focus"; exit 1; }
+
+          handled=$(key key_h "" "h" 104 | python3 test/lib/rexassert.py handled false | sed 's/handled=//')
+          echo "unbound key: handled=$handled"
+          [ "$handled" = "False" ] || { echo "::error::an unbound key was claimed"; exit 1; }
+
+          rex send -s "$S" -b "$B1" "vim -u NONE -N" >/dev/null
+          rex send-key -s "$S" -b "$B1" enter >/dev/null
+          for i in $(seq 1 40); do
+            fg=$(rex api call -s "$S" com.superlogical.terminal.process "{\"block_id\":\"$B1\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("foreground",{}).get("name",""))')
+            [ "$fg" = "vim" ] && break
+            sleep 0.5
+          done
+          [ "$fg" = "vim" ] || { echo "::error::vim never started in the pane"; exit 1; }
+          rex block focus -s "$S" "$B1"
+          sleep 1
+          before=$(focused)
+          handled=$(key arrow_right "alt+cmd" "" 39 | python3 test/lib/rexassert.py handled false | sed 's/handled=//')
+          sleep 1
+          after=$(focused)
+          echo "vim pane: handled=$handled moved=$([ "$before" != "$after" ] && echo yes || echo no)"
+          [ "$handled" = "False" ] || { echo "::error::the Lua half claimed a key over a Vim pane"; exit 1; }
+          [ "$before" = "$after" ] || { echo "::error::the Lua half moved focus away from Vim"; exit 1; }
+          rex kill "$S"
+
+      - name: Clean up
+        if: always()
+        run: |
+          pkill -f 'Rex Server.app/Contents/MacOS/rex' || true
+          pkill -f '/Applications/Rex.app/Contents/MacOS/Rex' || true
+          true
