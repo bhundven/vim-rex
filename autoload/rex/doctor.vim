@@ -26,6 +26,7 @@ export def Lines(): list<string>
   add(lines, RexLine(caps))
   lines += PaneLines()
   add(lines, ClientLine())
+  lines += KeymapLines()
   add(lines, EventLine())
   lines += ConflictLines()
   add(lines, 'settings: ' .. Settings())
@@ -69,6 +70,59 @@ def ClientLine(): string
   endif
   return printf('client: %s %s on %s (%s)', client.name, client.version,
     client.platform, client.label)
+enddef
+
+def KeymapLines(): list<string>
+  var client = ctx.Client()
+  if empty(client)
+    return []
+  endif
+  # Reading a client's keymap is not a client action: it works with Remote
+  # Control off. Writing one, or `rex -C CLIENT do`, would not.
+  var args = ['-C', client.id, 'api', 'call', 'client.keymap', '{}']
+  var result: cli.Result = cli.RunSync(args)
+  if !result.Ok()
+    return ['client keymap: unavailable (' .. FirstLine(result.err, result.code) .. ')']
+  endif
+  var answer = ctx.Decode(result.out)
+  var bindings = Entries(answer, 'bindings')
+  var actions = Entries(answer, 'actions')
+  var diagnostics = Entries(answer, 'diagnostics')
+  var from_half = 0
+  for binding in bindings
+    var source = get(ctx.Dict(binding), 'source', '')
+    if type(source) == v:t_string && source =~# 'vim_rex'
+      from_half += 1
+    endif
+  endfor
+  var half_actions = 0
+  for action in actions
+    var name = get(ctx.Dict(action), 'name', '')
+    if type(name) == v:t_string && name =~# '^vim_rex_'
+      half_actions += 1
+    endif
+  endfor
+  var parts = [Count(len(bindings), 'binding')]
+  if from_half > 0
+    add(parts, printf('%d from vim_rex.lua', from_half))
+  endif
+  add(parts, Count(len(actions), 'action'))
+  add(parts, Count(len(diagnostics), 'diagnostic'))
+  var line = 'client keymap: ' .. join(parts, ', ')
+  if half_actions == 0
+    line ..= '; the Rex half is not loaded (see :help rex-nav)'
+  endif
+  return [line]
+enddef
+
+def Entries(answer: dict<any>, key: string): list<any>
+  var value = get(answer, key, [])
+  return type(value) == v:t_list ? value : []
+enddef
+
+# "1 binding", "3 bindings".
+def Count(n: number, word: string): string
+  return printf('%d %s%s', n, word, n == 1 ? '' : 's')
 enddef
 
 def EventLine(): string

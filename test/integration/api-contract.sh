@@ -88,6 +88,7 @@ fi
 methods=(
   "session.view:ctx, nav, agent, pane"
   "session.focus_block:nav"
+  "focus_history.reverse:nav"
   "session.resize_pane:nav"
   "session.float_block:pane"
   "session.set_block_label:pane"
@@ -95,6 +96,7 @@ methods=(
   "com.superlogical.terminal.program_status:status, agent"
   "com.superlogical.terminal.modes:agent"
   "com.superlogical.terminal.format:test/lib/screen.sh"
+  "client.keymap:doctor (read only, needs an attached app)"
 )
 for entry in "${methods[@]}"; do
   method=${entry%%:*}
