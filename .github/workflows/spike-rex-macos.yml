@@ -166,22 +166,42 @@ jobs:
           rex version
           ls -l "$HOME/Library/Application Support/rex/server.sock" 2>/dev/null || true
 
+      # Measured on a Mac: ~/.config/rex/init.lua is the path the app reads (a
+      # 0-byte file there reports `exists: yes`, and its hash is the hash of the
+      # empty string). Two things to find out here: does the app keep a config
+      # that loads vim_rex.lua, and does a keystroke then report handled=true.
       - name: Load the Rex-side Lua half in the app's config
         continue-on-error: true
         run: |
           set -x
           mkdir -p "$HOME/.config/rex"
           cat > "$HOME/.config/rex/init.lua" <<'LUA'
-          package.path = os.getenv("GITHUB_WORKSPACE") .. "/rex/?.lua;" .. package.path
-          local ok, err = pcall(function() require("vim_rex").setup() end)
-          if not ok then print("vim_rex setup failed: " .. tostring(err)) end
+          -- vim-rex, loaded from the checked-out tree
+          package.path = "/Users/runner/work/vim-rex/vim-rex/rex/?.lua;" .. package.path
+          local ok, err = pcall(function()
+            local m = require("vim_rex")
+            m.setup()
+          end)
+          if not ok then
+            print("vim_rex setup failed: " .. tostring(err))
+            rex.log("vim_rex setup failed: " .. tostring(err))
+          end
           LUA
-          cat "$HOME/.config/rex/init.lua"
+          echo "--- written ---"; cat "$HOME/.config/rex/init.lua"
+          before=$(shasum -a 256 "$HOME/.config/rex/init.lua" | awk '{print $1}')
+          echo "hash before restart: $before"
           # The app reads its config at startup, so restart it.
           pkill -f '/Applications/Rex.app/Contents/MacOS/Rex' || true
           sleep 3
           open /Applications/Rex.app || true
-          sleep 12
+          sleep 15
+          echo "--- did the app keep it? ---"
+          ls -l "$HOME/.config/rex/init.lua" 2>/dev/null || echo "the file is gone"
+          after=$(shasum -a 256 "$HOME/.config/rex/init.lua" 2>/dev/null | awk '{print $1}')
+          echo "hash after restart: ${after:-<gone>}"
+          if [ "$before" = "$after" ]; then echo "RESULT: config preserved"; else echo "RESULT: config changed or removed by the app"; fi
+          echo "--- does it parse, and why not if it does not ---"
+          rex config check "$HOME/.config/rex/init.lua" 2>&1 | tail -5 || true
           pgrep -fl 'Rex' | head -5
 
       - name: Wait for the app to attach as a client
@@ -212,8 +232,19 @@ jobs:
           rex -C "$id" do client.update.status 2>&1 | head -c 400; echo
           echo "--- Remote Control action ---"
           rex -C "$id" do client.setting.interface.appearance.scheme value=dark 2>&1 | head -c 400; echo
-          echo "--- the Rex-side Lua half ---"
+          echo "--- the Rex-side Lua half as an action ---"
           rex -C "$id" do vim_rex_focus direction=left 2>&1 | head -c 400; echo
+
+          echo "--- is the Lua half registered in the config? ---"
+          rex actions 2>&1 | grep -i 'vim_rex' | head -10 || echo "no vim_rex actions in the config"
+
+          echo "--- keystrokes through the app dispatcher (handled=true means a binding claimed it) ---"
+          session=$(rex whoami --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))')
+          for key in key_h enter; do
+            printf '  %-8s ' "$key"
+            rex -C "$id" api call client.key "{\"session_id\":\"$session\",\"key\":{\"key\":\"$key\",\"mods\":\"\",\"consumed_mods\":\"\",\"text\":\"\",\"unshifted_codepoint\":0,\"composing\":false,\"action\":\"press\"}}" 2>&1 | head -c 200
+            echo
+          done
 
       - name: Stop the server
         if: always()

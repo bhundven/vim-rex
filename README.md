@@ -218,6 +218,12 @@ test/integration/agent.sh           # real sends into a real pane, read back byt
 test/integration/pane.sh            # split, runner reuse, capture, label, float
 ```
 
+Two helpers are sourced, not run: `test/lib/screen.sh` reads what a pane draws
+from the server's emulator state, and `test/lib/vimrun.sh` plus `test/lib/shot.sh`
+capture a failing pane's evidence and render it to an image. See `:help
+rex-debugging` for which channel answers which question, and `:help
+rex-testing-keys` for driving keystrokes through the app with `client.key`.
+
 CI runs every suite. The integration ones create and destroy their own session
 and never touch yours, and they skip themselves where no Rex server is
 reachable. Set `VIM_REX_REQUIRE_REX=1` wherever rex is supposed to be present:

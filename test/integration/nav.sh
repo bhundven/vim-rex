@@ -48,6 +48,7 @@ rex api call session.list >/dev/null 2>&1 || {
 # shellcheck source=../lib/screen.sh
 source "$root/test/lib/screen.sh"
 source "$root/test/lib/vimrun.sh"
+source "$root/test/lib/shot.sh"
 
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 
@@ -61,6 +62,7 @@ cleanup() {
     # What a human would see, from Rex rather than from Vim: the pane text
     # survives a hit-enter prompt and cannot be cancelled by a config.
     screen_tail_evidence "$session" "$block" nav 40 >&2
+    shot=$(pane_shot "${VIMRUN_DIR:-/tmp/vim-rex-artifacts}/nav.png" "$session" "$block") && echo "  image: $shot" >&2
     vimrun_dump nav 20 >&2
   fi
   rm -f "$err"
