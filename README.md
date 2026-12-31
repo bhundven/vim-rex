@@ -41,13 +41,14 @@ There is no build step and no sidecar binary. The only dependency is `rex`.
 
 | Command | Does |
 | --- | --- |
-| `:RexDoctor` | One page of what works here: capabilities, `rex`, pane, session, attached app, conflicts |
+| `:RexDoctor` | One page of what works here: capabilities, `rex`, pane, session, attached app and its merged keymap, conflicts |
 | `:RexInfo` | One line: version, Vim, whether `rex` and a Rex pane were found |
 | `:RexLog [count\|clear]` | The ring buffer of what the plugin tried and what failed |
 | `:RexFocus {left\|right\|up\|down}` | The Vim window that way, else the Rex pane: also `:RexFocusLeft` … |
 | `:RexResize {left\|right\|up\|down}` | Shrink the neighbour that way: a Vim split, else the Rex divider |
 | `:RexSwap {left\|right\|up\|down}` | Put this pane where the neighbouring Rex pane is |
 | `:RexClose` | Close the Vim window, else the Rex pane |
+| `:RexBack` | Back to the Rex pane that had focus before this one |
 | `:RexZoom` | Zoom the Rex pane to fill its window, or back |
 | `:RexStatus [{state} [message]]` | Report a state to Rex by hand, or show what Vim last reported |
 | `:RexTarget [pane\|label\|clear]` | Pin (or clear) the agent pane that receives context; no argument lists the candidates |
@@ -148,7 +149,7 @@ step with the text.
 
 Every command has a `<Plug>` target: `<Plug>(rex-nav-left)`,
 `<Plug>(rex-resize-up)`, `<Plug>(rex-swap-down)`, `<Plug>(rex-close)`,
-`<Plug>(rex-zoom)`. Map them to whatever you like:
+`<Plug>(rex-back)`, `<Plug>(rex-zoom)`. Map them to whatever you like:
 
 ```vim
 nmap <C-h> <Plug>(rex-nav-left)

@@ -8,8 +8,8 @@ statusline, and moves context between Vim and the panes around it.
 This file documents the plugin. It does not document Rex itself; see
 https://www.superlogical.com/rex.
 
-Version 0.1.0. Vim 9.1 with |+job| is the minimum; Neovim is not supported and
-no part of this plugin is written for it.
+Vim 9.1 with |+job| is the minimum; Neovim is not supported and no part of
+this plugin is written for it. |:RexInfo| reports the version in use.
 
 ==============================================================================
 CONTENTS						*rex-contents*
@@ -41,8 +41,8 @@ running in a plain Vim: only the Vim side of navigation is available.
 							*:RexDoctor*
 :RexDoctor		One page of facts: version, capabilities, whether `rex`
 			and a Rex pane were found, the session, an attached Rex
-			app, and any plugin conflict. Start here when something
-			does not work.
+			app and its merged keymap, and any plugin conflict.
+			Start here when something does not work.
 
 							*:RexInfo*
 :RexInfo		One line: version, Vim version, whether `rex` was found,
@@ -70,6 +70,12 @@ running in a plain Vim: only the Vim side of navigation is available.
 						*:RexClose*
 :RexClose		Close the Vim window; with one window left, close the
 			Rex pane. Outside Rex the last window is never closed.
+
+						*:RexBack*
+:RexBack		Go back to the Rex pane that had focus before this one.
+			Rex keeps the focus history, so this needs no app
+			attached. At the end of the history it says so and focus
+			stays where it is.
 
 						*:RexZoom*
 :RexZoom		Zoom the Rex pane to fill its window, or back.
@@ -144,7 +150,7 @@ Every command above has a |<Plug>| target:
 	<Plug>(rex-resize-up)	<Plug>(rex-resize-right)
 	<Plug>(rex-swap-left)	<Plug>(rex-swap-down)
 	<Plug>(rex-swap-up)	<Plug>(rex-swap-right)
-	<Plug>(rex-close)	<Plug>(rex-zoom)
+	<Plug>(rex-close)	<Plug>(rex-back)	<Plug>(rex-zoom)
 
 Set |g:rex_default_maps| to bind the keys vim-rex-navigator users know.
 
@@ -163,6 +169,11 @@ The Rex half is Lua because Rex configuration is Lua. Load it from
 configuration is reported and skipped unless `on_conflict` says otherwise. The
 actions `vim_rex_focus`, `vim_rex_move`, `vim_rex_resize` and `vim_rex_close`
 are registered for `rex do vim_rex_focus direction=left` and friends.
+
+:RexDoctor reads the merged keymap from the attached app and says how many
+bindings come from the Rex half and whether its actions are registered, so a
+missing install is one line instead of a guess. Reading a keymap needs no
+Remote Control; performing a client action does.
 
 ==============================================================================
 4. PROGRAM STATUS					*rex-status*
