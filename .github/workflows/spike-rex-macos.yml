@@ -251,10 +251,7 @@ jobs:
 
           echo "--- keystrokes through the app dispatcher (handled=true means a binding claimed it) ---"
           # whoami has no session_id outside a pane; the attached app knows one.
-          session=$(rex client ls --json 2>/dev/null | python3 -c 'import json,sys
-cs=json.load(sys.stdin).get("clients",[])
-apps=[c for c in cs if c.get("info",{}).get("kind")=="app"]
-print((apps[0].get("session_ids") or [""])[0] if apps else "")')
+          session=$(rex client ls --json 2>/dev/null | python3 -c 'import json,sys; cs=json.load(sys.stdin).get("clients",[]); apps=[c for c in cs if c.get("info",{}).get("kind")=="app"]; print((apps[0].get("session_ids") or [""])[0] if apps else "")')
           echo "session for the keystroke test: $session"
           # cmd+w is one of rex/vim_rex.lua's own bindings, so it should be
           # claimed (handled=true); key_h is not bound, so it should fall
