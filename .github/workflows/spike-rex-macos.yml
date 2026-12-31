@@ -190,11 +190,22 @@ jobs:
           echo "--- written ---"; cat "$HOME/.config/rex/init.lua"
           before=$(shasum -a 256 "$HOME/.config/rex/init.lua" | awk '{print $1}')
           echo "hash before restart: $before"
-          # The app reads its config at startup, so restart it.
+          # The app reads its config at startup, so restart it — and restart
+          # its server too. Killing only Rex.app leaves "Rex Server.app/…
+          # /rex server run" alive, still holding the config state it saw when
+          # it started (rex keymap: "exists: no, generation: 1"), which is why
+          # the first attempt concluded the config had been discarded.
+          pkill -f 'Rex Server.app/Contents/MacOS/rex' || true
           pkill -f '/Applications/Rex.app/Contents/MacOS/Rex' || true
-          sleep 3
+          sleep 4
+          pgrep -fl 'Rex' | head -5 || true
           open /Applications/Rex.app || true
-          sleep 15
+          for i in $(seq 1 30); do
+            rex api call session.list >/dev/null 2>&1 && break
+            sleep 1
+          done
+          sleep 5
+          echo "--- after the restart ---"; rex keymap 2>&1 | tail -3
           echo "--- did the app keep it? ---"
           ls -l "$HOME/.config/rex/init.lua" 2>/dev/null || echo "the file is gone"
           after=$(shasum -a 256 "$HOME/.config/rex/init.lua" 2>/dev/null | awk '{print $1}')
@@ -240,7 +251,11 @@ jobs:
 
           echo "--- keystrokes through the app dispatcher (handled=true means a binding claimed it) ---"
           session=$(rex whoami --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))')
-          for key in key_h enter; do
+          # cmd+w is one of rex/vim_rex.lua's own bindings, so it should be
+          # claimed (handled=true); key_h is not bound, so it should fall
+          # through to the terminal (handled=false).
+          for spec in 'key_w:cmd' 'key_h:'; do
+            key=${spec%%:*}; mods=${spec#*:}
             printf '  %-8s ' "$key"
             rex -C "$id" api call client.key "{\"session_id\":\"$session\",\"key\":{\"key\":\"$key\",\"mods\":\"\",\"consumed_mods\":\"\",\"text\":\"\",\"unshifted_codepoint\":0,\"composing\":false,\"action\":\"press\"}}" 2>&1 | head -c 200
             echo
