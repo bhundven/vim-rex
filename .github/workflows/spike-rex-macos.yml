@@ -259,17 +259,24 @@ jobs:
           printf '  key_h:         '; key key_h "" "h" 104
 
           echo "=== 3. a bound key over a Vim pane: the Lua half falls through ==="
-          B3=$(rex split -s "$S" -b "$B2" --split=down --ratio=40 --json -- sh 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["block_ids"][0])')
-          rex send -s "$S" -b "$B3" "vim -u NONE -N" >/dev/null 2>&1
-          rex send-key -s "$S" -b "$B3" enter >/dev/null 2>&1
-          sleep 4
-          rex block focus -s "$S" "$B3" >/dev/null 2>&1
+          # Reuse the first pane as the Vim pane: a third split failed for a
+          # reason its discarded stderr would have explained.
+          rex send -s "$S" -b "$B1" "vim -u NONE -N" 2>&1 >/dev/null | head -2
+          rex send-key -s "$S" -b "$B1" enter >/dev/null 2>&1
+          fg=""
+          for i in $(seq 1 40); do
+            fg=$(rex api call -s "$S" com.superlogical.terminal.process "{\"block_id\":\"$B1\"}" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("foreground",{}).get("name",""))' 2>/dev/null)
+            [ "$fg" = "vim" ] && break
+            sleep 0.5
+          done
+          echo "  foreground: ${fg:-?}"
+          rex block focus -s "$S" "$B1" >/dev/null 2>&1
           sleep 1
-          before=$(focused); echo "  focused: $before (a Vim pane)"
+          before=$(focused); echo "  focused: $before"
           printf '  alt+cmd+right: '; key arrow_right "alt+cmd" "" 39
           sleep 1
           after=$(focused); echo "  focused after:  $after"
-          if [ "$before" = "$after" ]; then echo "  RESULT: did not move (fell through to Vim)"; else echo "  RESULT: moved anyway"; fi
+          if [ "$before" = "$after" ]; then echo "  RESULT: did not move, the key went to Vim"; else echo "  RESULT: moved anyway"; fi
           rex kill "$S" >/dev/null 2>&1
 
       - name: Stop the server
