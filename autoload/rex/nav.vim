@@ -27,6 +27,8 @@ const max_ratio: float = 0.95
 
 # Arguments waiting for the session id; one keypress at a time.
 var pending: list<string> = []
+# Focus history has no arguments, so it only needs to know a back is waiting.
+var pending_back: bool = false
 
 # Accepts "left", "h", "Left", " left " and returns "left" or "".
 export def Direction(name: string): string
@@ -76,6 +78,7 @@ export def Focus(name: string)
   # rex focus needs the session; $REX_BLOCK only names it. One view call
   # resolves it for the rest of the session, so the usual cost is one call.
   if empty(ctx.Session())
+    pending_back = false
     pending = args
     ctx.Refresh(AfterRefresh)
     return
@@ -84,6 +87,15 @@ export def Focus(name: string)
 enddef
 
 def AfterRefresh(_view: dict<any>)
+  if pending_back
+    pending_back = false
+    if empty(ctx.Session())
+      Warn('back needs the session; :RexDoctor explains why it is missing')
+      return
+    endif
+    RunBack()
+    return
+  endif
   var args = pending
   pending = []
   if empty(args)
@@ -123,6 +135,23 @@ export def Swap(name: string)
     return
   endif
   ctx.Refresh((view: dict<any>) => RexSwap(view, direction))
+enddef
+
+# Back: the Rex block that had focus before this one. The server keeps the
+# focus history of the caller, so this needs no client and no state of ours.
+export def Back()
+  if !ctx.InRex()
+    Warn('RexBack needs a Rex pane')
+    return
+  endif
+  if empty(ctx.Session())
+    # A focus waiting for the session is dropped: the last key wins.
+    pending = []
+    pending_back = true
+    ctx.Refresh(AfterRefresh)
+    return
+  endif
+  RunBack()
 enddef
 
 # Close the Vim window first; closing the Rex block is the last resort.
@@ -205,6 +234,24 @@ def RexSwap(view: dict<any>, direction: string)
   endif
   var args = ['swap', our, other]
   cli.Run(args, (r: cli.Result) => Report(r, args))
+enddef
+
+def RunBack()
+  var args = ['api', 'call', '-s', ctx.Session(), 'focus_history.reverse', '{}']
+  cli.Run(args, (r: cli.Result) => BackDone(r, args))
+enddef
+
+def BackDone(r: cli.Result, args: list<string>)
+  if !r.Ok()
+    log.Fail(cli.Argv(args), r.code, r.err)
+    return
+  endif
+  # reversed is false at the end of the history; focus stays where it is.
+  var flag = get(ctx.Decode(r.out), 'reversed', false)
+  if type(flag) == v:t_bool && flag
+    return
+  endif
+  Warn('no earlier Rex pane to go back to')
 enddef
 
 def RexZoom(view: dict<any>)

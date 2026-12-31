@@ -12,7 +12,7 @@ import autoload 'rex/log.vim'
 # clash is reported before the name exists.
 const commands: list<string> = [
   'Rex', 'RexInfo', 'RexLog', 'RexDoctor',
-  'RexFocus', 'RexResize', 'RexSwap', 'RexClose', 'RexZoom',
+  'RexFocus', 'RexResize', 'RexSwap', 'RexClose', 'RexBack', 'RexZoom',
   'RexFocusLeft', 'RexFocusDown', 'RexFocusUp', 'RexFocusRight',
   'RexResizeLeft', 'RexResizeDown', 'RexResizeUp', 'RexResizeRight',
   'RexTarget', 'RexSend', 'RexRef', 'RexSnippet',
@@ -27,7 +27,7 @@ const plugs: list<string> = [
   '<Plug>(rex-resize-up)', '<Plug>(rex-resize-right)',
   '<Plug>(rex-swap-left)', '<Plug>(rex-swap-down)',
   '<Plug>(rex-swap-up)', '<Plug>(rex-swap-right)',
-  '<Plug>(rex-close)', '<Plug>(rex-zoom)',
+  '<Plug>(rex-close)', '<Plug>(rex-back)', '<Plug>(rex-zoom)',
   '<Plug>(rex-target)', '<Plug>(rex-ref)', '<Plug>(rex-snippet)',
   '<Plug>(rex-comment)', '<Plug>(rex-comments)',
   '<Plug>(rex-split)', '<Plug>(rex-capture)', '<Plug>(rex-float)',

@@ -336,6 +336,65 @@ def ClosePrefersTheVimWindow()
   })
 enddef
 
+# Back -------------------------------------------------------------------
+
+def BackAsksTheServer()
+  InRex(() => {
+    ctx.SetSession('session:abc')
+    fake = {out: '{"reversed":true,"block_id":"block:right"}', code: 0}
+    nav.Back()
+    t.Eq(['rex', 'api', 'call', '-s', 'session:abc', 'focus_history.reverse', '{}'],
+      Arguments(), 'Rex keeps the focus history; no client is involved')
+    t.Eq(1, len(calls), 'one call')
+  })
+enddef
+
+def BackAtTheEndOfTheHistorySaysSo()
+  InRex(() => {
+    ctx.SetSession('session:abc')
+    fake = {out: '{"reversed":false}', code: 0}
+    nav.Back()
+    t.Eq(1, log.Count(), 'the end of the history is said once')
+    t.Match('no earlier Rex pane', log.Lines(1)[0])
+  })
+enddef
+
+def BackLearnsTheSessionFirst()
+  InRex(() => {
+    fake = {out: '{"session_id":"session:abc","reversed":true}', code: 0}
+    nav.Back()
+    t.Eq(2, len(calls), 'a view call, then the history call')
+    t.Eq(['rex', 'api', 'call', '-s', 'block:left', 'session.view'], Arguments(0),
+      'the view is asked with the block, which names its session')
+    t.Eq(['rex', 'api', 'call', '-s', 'session:abc', 'focus_history.reverse', '{}'],
+      Arguments(1))
+  })
+enddef
+
+def BackOutsideRexSaysSo()
+  var saved = $REX_BLOCK
+  $REX_BLOCK = ''
+  Start()
+  try
+    nav.Back()
+    t.Eq([], calls, 'no Rex call outside a pane')
+    t.Match('RexBack needs a Rex pane', log.Lines(1)[0])
+  finally
+    Stop()
+    $REX_BLOCK = saved
+  endtry
+enddef
+
+def ABackFailureIsReportedOnce()
+  InRex(() => {
+    ctx.SetSession('session:abc')
+    fake = {out: '', code: 2}
+    nav.Back()
+    t.Eq(1, log.Count(), 'a failed back is logged once')
+    t.Match('focus_history.reverse {}: exit 2', log.Lines(1)[0])
+  })
+enddef
+
 def FailuresAreReportedOnce()
   InRex(() => {
     ctx.SetSession('session:abc')
@@ -365,4 +424,9 @@ t.Test('nav: swap without a neighbour warns', SwapWithoutANeighbourWarns)
 t.Test('nav: zoom toggles', ZoomToggles)
 t.Test('nav: close closes the Rex block last', CloseClosesTheRexBlockLast)
 t.Test('nav: close prefers the Vim window', ClosePrefersTheVimWindow)
+t.Test('nav: back asks the server for the focus history', BackAsksTheServer)
+t.Test('nav: back at the end of the history says so', BackAtTheEndOfTheHistorySaysSo)
+t.Test('nav: back learns the session first', BackLearnsTheSessionFirst)
+t.Test('nav: back outside Rex says so', BackOutsideRexSaysSo)
+t.Test('nav: a failed back is reported once', ABackFailureIsReportedOnce)
 t.Test('nav: a failure is reported once', FailuresAreReportedOnce)
