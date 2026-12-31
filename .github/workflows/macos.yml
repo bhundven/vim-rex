@@ -89,8 +89,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.config/rex"
-          cat > "$HOME/.config/rex/init.lua" <<'LUA'
-          package.path = os.getenv("GITHUB_WORKSPACE") .. "/rex/?.lua;" .. package.path
+          # Expand the workspace here, not in Lua: the app's server inherits the
+          # login session's environment, so os.getenv("GITHUB_WORKSPACE") is nil
+          # in it even though it is set in this step. The unquoted heredoc is
+          # deliberate.
+          cat > "$HOME/.config/rex/init.lua" <<LUA
+          package.path = "${GITHUB_WORKSPACE}/rex/?.lua;" .. package.path
           local ok, err = pcall(function() require("vim_rex").setup() end)
           if not ok then rex.log("vim_rex setup failed: " .. tostring(err)) end
           LUA
